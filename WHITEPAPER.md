@@ -90,7 +90,7 @@ Outputs carry a value in base units (1 BQT = 10⁸ units) and an address. Output
 the dust threshold of 546 units are invalid, and unconfirmed transactions must pay a
 relay fee of at least ⌈size × rate / 1000⌉ units.
 
-![Figure 1. Transactions: chain of signatures.](docs/fig1-tx-chain.svg)
+![Figure 1. Transactions: chain of signatures.](docs/fig1-tx-chain.png)
 
 
 ## 3. Timestamp Server
@@ -110,7 +110,7 @@ nodes. A block's timestamp must be greater than the median of the last 11 blocks
 more than 2 hours in the future. The genesis block, Exode, carries the initial allocation
 and is fixed in the source; its hash anchors the chain.
 
-![Figure 2. Timestamp chain.](docs/fig2-chain.svg)
+![Figure 2. Timestamp chain.](docs/fig2-chain.png)
 
 
 ## 4. Proof-of-Work
@@ -153,7 +153,7 @@ contradicts a checkpoint, or that is built on a signer index outside the committ
 rejected. The genesis checkpoint, height 0, is signed by the committee and anchors a new
 node.
 
-![Figure 3. Finality: 5-of-7 checkpoints and reorg ≤ 6.](docs/fig3-finality.svg)
+![Figure 3. Finality: 5-of-7 checkpoints and reorg ≤ 6.](docs/fig3-finality.png)
 
 
 ## 5. Network
@@ -242,7 +242,7 @@ excluded from transaction ids but committed by the witness id and sighash. A blo
 transactions occupy at most 32 MiB, and every signature verification counts toward the
 block budget of 2,048.
 
-![Figure 4. Merkle tree: SHA3-512 over the transactions of a block.](docs/fig4-merkle.svg)
+![Figure 4. Merkle tree: SHA3-512 over the transactions of a block.](docs/fig4-merkle.png)
 
 
 ## 8. Simplified Verification
@@ -301,7 +301,7 @@ graph. Version 2 plans one-time addresses derived from the hybrid key encapsulat
 mechanism; version 3 is a research track exploring hidden amounts with commitments and
 zero-knowledge proofs.
 
-![Figure 5. Privacy: traditional vs peer-to-peer.](docs/fig5-privacy.svg)
+![Figure 5. Privacy: traditional vs peer-to-peer.](docs/fig5-privacy.png)
 
 
 ## 11. Calculations
