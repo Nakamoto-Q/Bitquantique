@@ -37,7 +37,7 @@ Full spec: [`SPEC.md`](SPEC.md).
 | Persistence + node CLI | `src/storage.*`, `tools/nq_node.cpp` | ✅ tested (atomic state.dat, validated replay, init/mine/balance/utxos/submit-tx/checkpoint) |
 | Wallet `create` | `tools/nq_wallet.cpp` | ✅ tested (generation + encryption + reload) |
 | Tor / I2P + initial sync | `src/p2p.*`, `src/transport.*`, `nq_node connect --socks5 --i2p-sam` | ✅ initial sync (GetBlocks/GetHeaders/Headers, bounded batches, auto on handshake, real TCP); ✅ SOCKS5 client (Tor, `.onion`); ✅ I2P SAM v3 client (transient session + STREAM CONNECT, mock bridge tests) |
-| Fuzzing / static analysis | `fuzz/`, `tools/check_guards.sh` | ✅ libFuzzer 4 targets + cppcheck/clang-tidy (first 24 h campaign: 14,586,873,440 execs, 0 crash, 0 artifact; next 48 h campaign prepared) |
+| Fuzzing / static analysis | `fuzz/`, `tools/check_guards.sh` | ✅ libFuzzer 4 targets + cppcheck/clang-tidy (first 24 h campaign: 14,586,873,440 execs, 0 crash, 0 artifact; next 72 h campaign planned 28–30/12) |
 | CBMC formal verification | `formal/cbmc/` | ✅ 28 symbolic `VERIFICATION SUCCESSFUL` proofs: `monetary.cpp` (6: money range, subsidies, outputs, conservation) + `rules.cpp` (22: UTXO/fees, finality/quorum, mempool, compact target/retarget/chainwork) |
 
 ## Dependencies

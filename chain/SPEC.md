@@ -67,6 +67,7 @@ nor secp256k1, nor P-256, nor Ed25519, nor pairings).
 | Hybrid KEM | ct = ctA ‖ ctB; ss = SHA3-512(dom ‖ ssA ‖ ssB) | ct 15,989 B · ss 32 B |
 | Hashing | SHA3-512 (txid, blocks, Merkle, addresses) | 64 B |
 | Address | SHA3-512("NQ-ADDR-v1" ‖ hybrid_pk) | 64 B |
+| Address encoding | Bech32m `bqt1…` (checksummed) or 128-char hex | — |
 | KDF | SHA3-512 / SHAKE256 | — |
 
 Rules:
@@ -85,7 +86,7 @@ Rules:
 Tx = version | inputs[] | outputs[] | locktime
 input  = txid(64 B) | vout(u32) | sequence(u32) | witness
 witness = hybrid_pk(2,656 B) | hybrid_sig(34,419 B)        ≈ 37,075 B / input
-output = value(i64) | script_pubkey = OP_P2QPKH | address(64 B)
+output = value(i64) | script_pubkey = OP_P2QPKH | address(64 B; displayed as bqt1… Bech32m or hex)
 ```
 
 - A 1-input / 2-output tx is ≈ **37.2 KB**; 2 inputs ≈ 74 KB.
