@@ -1,0 +1,7 @@
+build/
+build-*/
+*.o
+*.dSYM/
+.DS_Store
+wallets/
+*_allocation.json

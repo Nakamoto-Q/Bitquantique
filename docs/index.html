@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NAKAMOTO-Q — Bitquantique (BQT): the next chapter of the Nakamoto experiment</title>
+<meta name="description" content="Bitquantique (BQT) — NAKAMOTO-Q: post-quantum, hybrid Bitcoin-like peer-to-peer electronic cash. ML-DSA-87 + SLH-DSA, ML-KEM-1024 + HQC-5, RandomX PoW, SHA3-512.">
+<meta name="keywords" content="Nakamoto-Q, Bitquantique, BQT, post-quantum Bitcoin, quantum-resistant blockchain, post-quantum cryptocurrency, ML-DSA-87, SLH-DSA-SHAKE-256s, ML-KEM-1024, HQC-5, SHA3-512, SHAKE256, RandomX, proof of work, UTXO, peer-to-peer electronic cash">
+<meta property="og:title" content="NAKAMOTO-Q — Bitquantique (BQT)">
+<meta property="og:description" content="The next chapter of the Nakamoto experiment: post-quantum Bitcoin-like peer-to-peer electronic cash.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://nakamoto-q.github.io/Bitquantique/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://nakamoto-q.github.io/Bitquantique/og-image.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="canonical" href="https://nakamoto-q.github.io/Bitquantique/">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"NAKAMOTO-Q — Bitquantique (BQT)","alternateName":["Bitquantique","BQT","Nakamoto-Q","post-quantum Bitcoin-like electronic cash"],"description":"Post-quantum, hybrid Bitcoin-like peer-to-peer electronic cash system.","codeRepository":"https://github.com/Nakamoto-Q/Bitquantique","programmingLanguage":["C++20","Python"],"license":"https://opensource.org/licenses/MIT","keywords":"Nakamoto-Q, Bitquantique, BQT, post-quantum Bitcoin, quantum-resistant blockchain, ML-DSA-87, SLH-DSA, ML-KEM-1024, HQC-5, RandomX, UTXO, proof of work"}
+</script>
+<link rel="stylesheet" href="style.css"></head><body>
+
+<header class="site-header">
+  <a class="brand" href="index.html"><img src="logo-mark.png" alt="NAKAMOTO-Q logo"><span>NAKAMOTO-Q</span></a>
+  <nav class="site-nav">
+    <a href="whitepaper.html">Whitepaper</a>
+    <a href="security.html">Security</a>
+    <a href="https://github.com/Nakamoto-Q/Bitquantique">GitHub</a>
+  </nav>
+</header>
+
+<div class="hero">
+  <img class="logo" src="logo.png" alt="NAKAMOTO-Q — Bitquantique (BQT)" width="132" height="132">
+  <h1>NAKAMOTO-Q</h1>
+  <p class="tagline"><strong>Bitquantique (BQT)</strong> — the next chapter of the Nakamoto experiment.<br>A post-quantum, hybrid Bitcoin-like peer-to-peer electronic cash system.</p>
+  <div class="btns">
+    <a class="btn" href="whitepaper.html">Read the Whitepaper</a>
+    <a class="btn dark" href="whitepaper.pdf">Whitepaper PDF</a>
+    <a class="btn dark" href="https://github.com/Nakamoto-Q/Bitquantique">Source Code</a>
+    <a class="btn dark" href="security.html">Security</a>
+  </div>
+  <p class="sober">The root problem is trust. Verification replaces it — no third party holds your keys, your coins, or your history.</p>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="v">22,000,000 BQT</div><div class="l">maximum supply</div></div>
+  <div class="stat"><div class="v">1,000,000 BQT</div><div class="l">genesis “Exode” (4 × 250,000)</div></div>
+  <div class="stat"><div class="v">5-of-7</div><div class="l">signed checkpoints every 100 blocks</div></div>
+  <div class="stat"><div class="v">0 ECC</div><div class="l">zero elliptic curves</div></div>
+</div>
+
+<h2 class="section-title">Design</h2>
+<p class="section-sub">A Bitcoin-like monetary and consensus model, rebuilt with post-quantum hybrid cryptography.</p>
+<div class="grid">
+  <div class="card"><h3>Post-quantum hybrid</h3><p>ML-DSA-87 <strong>and</strong> SLH-DSA-SHAKE-256s signatures; ML-KEM-1024 <strong>and</strong> HQC-5 key exchange; SHA3-512 / SHAKE256 hashing. Both sides of each hybrid are verified — never OR.</p></div>
+  <div class="card"><h3>Proof of work &amp; supply</h3><p>RandomX CPU-oriented PoW, 10-minute target, difficulty adjustment every 2,016 blocks (mainnet pow_limit 0x1e0fffff), UTXO model, 22,000,000 BQT cap (actual total 21,999,999.9769 BQT).</p></div>
+  <div class="card"><h3>Genesis &amp; issuance</h3><p>No ICO, no VC, no pre-sale. Genesis block “Exode”: 1,000,000 BQT (4 × 250,000) disclosed; ~21,000,000 BQT to be issued by mining.</p></div>
+  <div class="card"><h3>Finality &amp; network</h3><p>Signed checkpoints 5-of-7 every 100 blocks, reorg limit 6 blocks; Tor (SOCKS5), I2P (SAM v3) and BQT1 TCP transport.</p></div>
+</div>
+
+<h2 class="section-title">Verifiable &amp; open</h2>
+<p class="section-sub">Everything that can be measured is published — including what remains to be done.</p>
+<div class="grid">
+  <div class="card"><h3>1,321 tests · 0 failure</h3><p>Release and ASan/UBSan: crypto, monetary rules, genesis, transactions, blocks, UTXO/undo, RandomX, chain state, reorg, checkpoints, mempool, wallet, authorities, P2P, sync, Tor/I2P clients.</p></div>
+  <div class="card"><h3>28 formal proofs</h3><p>CBMC 6.11.0 with strict overflow/UB flags: 6 proofs on monetary arithmetic and 22 on critical consensus rules (fees, maturity, reorg ≤ 6, quorum, dust, sigops, retarget clamp, 256-bit arithmetic).</p></div>
+  <div class="card"><h3>24 h fuzzing · 0 crash</h3><p>libFuzzer campaign: 24 workers, 14,586,873,440 executions, 0 crash, 0 artifact, 24/24 finished. Honest reserve: signature fuzzing is being strengthened in the next campaign.</p></div>
+  <div class="card"><h3>Free &amp; open source · MIT</h3><p>Source, specification and public documents are published on GitHub under the MIT license. Independent external audit remains required before any public network.</p></div>
+</div>
+
+<footer class="site-footer">
+  <div>NAKAMOTO-Q — Bitquantique (BQT) · MIT License · Donations (BTC): <code>bc1qw935v06jv7ng7ajh8lg26sm0pdxmuwnp453u0g</code></div>
+  <div><a href="whitepaper.html">Whitepaper</a> · <a href="whitepaper.pdf">PDF</a> · <a href="security.html">Security</a> · <a href="https://github.com/Nakamoto-Q/Bitquantique">github.com/Nakamoto-Q/Bitquantique</a></div>
+</footer>
+
+</body></html>

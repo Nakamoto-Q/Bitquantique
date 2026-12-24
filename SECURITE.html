@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Bitquantique (BQT) — NAKAMOTO-Q, a post-quantum Bitcoin-like peer-to-peer electronic cash system and the next chapter of the Satoshi Nakamoto experiment.">
+<meta name="keywords" content="post-quantum Bitcoin-like electronic cash, Nakamoto-Q, Bitquantique, BQT, quantum-resistant blockchain, post-quantum cryptocurrency, ML-DSA-87, SLH-DSA-SHAKE-256s, ML-KEM-1024, HQC-5, SHA3-512, SHAKE256, RandomX, proof of work, UTXO, peer-to-peer electronic cash">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="canonical" href="https://nakamoto-q.github.io/Bitquantique/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NAKAMOTO-Q — Bitquantique (BQT)">
+<meta property="og:title" content="NAKAMOTO-Q — Bitquantique (BQT): the next chapter of the Nakamoto experiment">
+<meta property="og:description" content="Post-quantum Bitcoin-like peer-to-peer electronic cash system. Post-quantum Bitcoin-like electronic cash with hybrid ML-DSA-87 + SLH-DSA signatures, ML-KEM-1024 + HQC-5, RandomX PoW and SHA3-512.">
+<meta property="og:url" content="https://nakamoto-q.github.io/Bitquantique/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="NAKAMOTO-Q — Bitquantique (BQT)">
+<meta name="twitter:description" content="The next chapter of the Nakamoto experiment: a post-quantum, hybrid Bitcoin-like peer-to-peer electronic cash system.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "NAKAMOTO-Q — Bitquantique (BQT)",
+  "alternateName": ["Bitquantique", "BQT", "Nakamoto-Q", "post-quantum Bitcoin-like electronic cash"],
+  "description": "Post-quantum, hybrid Bitcoin-like peer-to-peer electronic cash system.",
+  "codeRepository": "https://github.com/Nakamoto-Q/Bitquantique",
+  "url": "https://nakamoto-q.github.io/Bitquantique/",
+  "programmingLanguage": ["C++20", "Python"],
+  "keywords": "post-quantum Bitcoin-like electronic cash, Nakamoto-Q, Bitquantique, BQT, quantum-resistant blockchain, post-quantum cryptocurrency, ML-DSA-87, SLH-DSA-SHAKE-256s, ML-KEM-1024, HQC-5, SHA3-512, SHAKE256, RandomX, proof of work, UTXO, peer-to-peer electronic cash",
+  "license": "https://github.com/Nakamoto-Q/Bitquantique"
+}
+</script>
+<title>Bitquantique: a hybrid post-quantum peer-to-peer electronic cash system</title>
+<style>
+  html { background:#ffffff; }
+  body {
+    margin:0 auto;
+    padding:44px 28px 72px;
+    max-width:760px;
+    background:#ffffff;
+    color:#000000;
+    font-family:"Times New Roman", Times, "Nimbus Roman No9 L", "Liberation Serif", serif;
+    font-size:16px;
+    line-height:1.46;
+    text-align:justify;
+  }
+  h1 {
+    font-family:"Century Schoolbook", "New Century Schoolbook", "Century Schoolbook L", "C059", Georgia, "Times New Roman", serif;
+    font-size:25px;
+    font-weight:bold;
+    text-align:center;
+    line-height:1.25;
+    margin:0 0 18px;
+  }
+  .meta { text-align:center; font-size:15px; margin:0 0 4px; }
+  .meta.sub { margin-bottom:26px; }
+  h2 {
+    font-family:"Century Schoolbook", "New Century Schoolbook", "Century Schoolbook L", "C059", Georgia, "Times New Roman", serif;
+    font-size:16.5px;
+    font-weight:bold;
+    margin:26px 0 8px;
+    page-break-after:avoid;
+  }
+  h3 { font-size:15px; font-weight:bold; font-style:italic; margin:16px 0 6px; page-break-after:avoid; }
+  p { margin:0 0 9px; }
+  .abstract { margin:0 22px 8px; font-size:15px; }
+  .abstract b { font-weight:bold; }
+  .eq { text-align:center; margin:11px 0; font-size:16px; }
+  .eq .op { font-style:normal; }
+  i, .var { font-style:italic; }
+  sub, sup { font-size:72%; line-height:0; }
+  code, .mono { font-family:"Courier New", Courier, monospace; font-size:14px; font-style:normal; }
+  ul, ol { margin:0 0 9px; padding-left:26px; }
+  li { margin-bottom:4px; }
+  table { border-collapse:collapse; margin:12px auto; font-size:14.5px; }
+  th, td { border:1px solid #000; padding:4px 9px; vertical-align:top; text-align:left; }
+  th { font-weight:bold; text-align:center; }
+  .cap { text-align:center; font-size:14px; margin:4px 0 14px; }
+  .diagram { display:block; margin:14px auto 4px; max-width:100%; }
+  .small { font-size:14px; }
+  .refs { font-size:14px; }
+  .refs li { margin-bottom:5px; }
+  .foot { border-top:1px solid #000; margin-top:30px; padding-top:8px; font-size:13.5px; }
+  @media (max-width:640px) {
+    body { padding:24px 15px 48px; font-size:15px; text-align:left; line-height:1.5; }
+    h1 { font-size:22px; }
+    h2 { font-size:15.5px; }
+    h3 { font-size:14.5px; }
+    .abstract { margin:0 0 8px; font-size:14px; }
+    .eq { font-size:13.5px; overflow-x:auto; }
+    p, li { overflow-wrap:break-word; }
+    code, .mono { font-size:12.5px; overflow-wrap:break-word; }
+    table { display:block; max-width:100%; overflow-x:auto; font-size:13px; white-space:normal; }
+    .diagram { width:100%; height:auto; }
+  }
+  @media print {
+    @page { size:A4; margin:20mm 22mm; }
+    body { max-width:none; padding:0; font-size:10.5pt; line-height:1.4; }
+    h1 { font-size:16pt; }
+    h2 { font-size:11.5pt; }
+    .abstract { font-size:10pt; }
+    .eq { font-size:10.5pt; }
+    table { font-size:9.5pt; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Bitquantique: a hybrid<br>post-quantum peer-to-peer electronic cash system</h1>
+<p class="meta">NAKAMOTO-Q — Bitquantique chain, unit BQT</p>
+<p class="meta sub">Whitepaper v1.0 — 22 December 2026</p>
+
+<p class="abstract"><b>Abstract.</b> A purely peer-to-peer electronic cash system allows
+direct payments without a financial institution or trusted third party. We propose a new
+blockchain, opened by the genesis block “Exode”, that pursues the idea of a peer-to-peer
+electronic cash system in which all critical functions combine two independent
+cryptographic families, verified simultaneously: ML-DSA-87 <span class="op">and</span>
+SLH-DSA-SHAKE-256s signatures, ML-KEM-1024 <span class="op">and</span> HQC-5 key
+exchange, SHA3-512/SHAKE256 hashing, and RandomX proof of work. No elliptic curve is
+used. Finality is provided by checkpoints signed by a 5-of-7 authority quorum every 100
+blocks, which bounds any reorganization to 6 blocks and makes any rewrite beyond the
+last checkpoint impossible, regardless of hashrate. Block 0 “Exode” distributes
+1,000,000 BQT over four addresses; issuance follows a Bitcoin-like curve capped at
+21,999,999.9769 BQT. We give the primitives, formats, conservation invariants, and
+security bounds, then describe the verification status of the code.</p>
+
+<p class="abstract"><b>Positioning.</b> Bitquantique (BQT): a post-quantum hybrid
+Bitcoin-like chain, open and verifiable, with no ICO and no VC, where value is built
+through scarcity and security — not through forced valuation. Mining early means
+participating in the security of a nascent chain at low difficulty, as in 2009.</p>
+
+<h2>1. Introduction</h2>
+<p>Internet commerce today relies almost entirely on financial institutions acting as
+trusted third parties to process electronic payments. Although this system works for the
+vast majority of transactions, it suffers from the inherent weaknesses of the model:
+mediation costs, the possibility of freezing or exclusion, and dependence on the
+security and cryptographic longevity of an intermediary.</p>
+<p>The solution proposed in [1] replaces trust with verification: a public ledger
+ordered by proof of work, signed transactions, and a peer-to-peer network. Two new
+problems are added today. First, a quantum adversary equipped with Shor's algorithm can
+recover a private key from a public key on an elliptic curve or from an RSA modulus.
+Second, an unexpected weakening of one mathematical family — Euclidean lattices, codes,
+hashing — must not bring down the entire system.</p>
+<p>NAKAMOTO-Q addresses both problems through <i>multi-family hybridization</i>: each
+critical function is computed by two independent primitives and is accepted only if both
+verifications succeed. A complete break of one family leaves the other intact. The
+chain, named Bitquantique, uses the BQT unit; its genesis block, “Exode”, was inscribed
+on 21 December 2026.</p>
+<p>This document describes the v1 protocol: primitives and formats (section 2),
+transactions (section 3), proof of work and timestamping (section 4), payment lifecycle
+(section 5), finality and resistance to reorganizations (section 6), miner incentives
+(section 7), monetary policy and conservation (section 8), quantified security analysis
+(section 9), confidentiality (section 10), verification and limits (section 11).</p>
+
+<h2>2. Cryptographic primitives</h2>
+<p>We write <i>H</i>(<i>m</i>) = SHA3-512(<i>m</i>) ∈ {0,1}<sup>512</sup> and
+SHAKE256 for the extendable-output function (FIPS 202). To bind a primitive to its use,
+each message is prefixed by a domain label <i>d</i>:</p>
+<p class="eq"><i>H<sub>d</sub></i>(<i>m</i>) <span class="op">=</span> SHA3-512(<i>d</i> ‖ <i>m</i>).</p>
+<p>Integer encodings are little-endian for internal transaction fields and big-endian
+for consensus commitments; sizes and heights are 32 and 64 bits. Every standard
+primitive is provided by OpenSSL 4.1 (ML-DSA, SLH-DSA, ML-KEM, SHA3/SHAKE,
+<span class="mono">RAND_bytes</span>) and liboqs 0.17 (HQC-5); only the hybrid combiner
+is specific to the project.</p>
+
+<h3>2.1 Hybrid signature</h3>
+<p>The signature combines ML-DSA-87 (Euclidean lattices, FIPS 204) and
+SLH-DSA-SHAKE-256s (hashing, FIPS 205). The public key and signature are the
+concatenations of the two components:</p>
+<p class="eq"><i>pk</i> <span class="op">=</span> <i>pk<sub>A</sub></i> ‖ <i>pk<sub>B</sub></i>,
+&nbsp;&nbsp; <i>σ</i> <span class="op">=</span> <i>σ<sub>A</sub></i> ‖ <i>σ<sub>B</sub></i>,</p>
+<p class="eq">Sign(<i>sk</i>, <i>m</i>) <span class="op">=</span>
+(<i>σ<sub>A</sub></i> <span class="op">←</span> Sign<sub>A</sub>(<i>sk<sub>A</sub></i>, <i>m</i>),
+&nbsp;<i>σ<sub>B</sub></i> <span class="op">←</span> Sign<sub>B</sub>(<i>sk<sub>B</sub></i>, <i>m</i>)),</p>
+<p class="eq">Verify(<i>pk</i>, <i>m</i>, <i>σ</i>) <span class="op">=</span>
+Verify<sub>A</sub>(<i>pk<sub>A</sub></i>, <i>m</i>, <i>σ<sub>A</sub></i>)
+<span class="op">∧</span>
+Verify<sub>B</sub>(<i>pk<sub>B</sub></i>, <i>m</i>, <i>σ<sub>B</sub></i>).</p>
+<p>The connector is a logical <span class="op">and</span>: a valid signature requires
+both components. Signatures are <i>pure</i> (no pre-hashing); the signed message is the
+transaction hash described in §3. The hybrid public key measures
+2,592 + 64 = 2,656 bytes and the signature 4,627 + 29,792 = 34,419 bytes.</p>
+
+<h3>2.2 Hybrid key exchange</h3>
+<p>Encapsulation combines ML-KEM-1024 (lattices, FIPS 203) and HQC-5 (error-correcting
+codes, specification 5.1). For a public key <i>pk</i> = <i>pk<sub>A</sub></i> ‖
+<i>pk<sub>B</sub></i>:</p>
+<p class="eq">(<i>ct<sub>A</sub></i>, <i>ss<sub>A</sub></i>) <span class="op">←</span> Enc<sub>A</sub>(<i>pk<sub>A</sub></i>),
+&nbsp; (<i>ct<sub>B</sub></i>, <i>ss<sub>B</sub></i>) <span class="op">←</span> Enc<sub>B</sub>(<i>pk<sub>B</sub></i>),</p>
+<p class="eq"><i>ct</i> <span class="op">=</span> <i>ct<sub>A</sub></i> ‖ <i>ct<sub>B</sub></i>,
+&nbsp;&nbsp; <i>ss</i> <span class="op">=</span> trunc<sub>32</sub>(<i>H</i><sub>“NQ-KEM-v1”</sub>(<i>ss<sub>A</sub></i> ‖ <i>ss<sub>B</sub></i>)).</p>
+<p>The hybrid public key measures 1,568 + 7,237 = 8,805 bytes, the ciphertext
+1,568 + 14,421 = 15,989 bytes, and the shared secret 32 bytes. Recovering <i>ss</i>
+requires breaking both components.</p>
+
+<h3>2.3 Addresses</h3>
+<p>An address is derived from the full hybrid public key:</p>
+<p class="eq"><i>A</i> <span class="op">=</span> <i>H</i><sub>“NQ-ADDR-v1”</sub>(<i>pk</i>) ∈ {0,1}<sup>512</sup>.</p>
+<p>The address measures 64 bytes. It commits to the public key: when spending, the node
+verifies that the address recomputed from the witness public key equals the address of
+the spent output. A substituted public key is therefore rejected.</p>
+
+<h3>2.4 Private key storage</h3>
+<p>Private keys are never stored in plaintext. They are encrypted with AES-256-GCM using
+a key derived by scrypt:</p>
+<p class="eq"><i>K</i> <span class="op">=</span> scrypt(<i>P</i>, <i>salt</i>; <i>n</i> = 2<sup>15</sup>, <i>r</i> = 8, <i>p</i> = 1, |<i>salt</i>| = 16 B),</p>
+<p class="eq"><i>C</i> <span class="op">=</span> AES-256-GCM(<i>K</i>, <i>nonce</i><sub>12</sub>, <i>plain</i>, AAD = “Nakamoto-Q wallet v1”).</p>
+<p>The scrypt memory cost is 128 · <i>n</i> · <i>r</i> = 32 MiB per attempt, which makes
+dictionary attacks costly. As with Bitcoin, the private key can then be kept offline on
+the medium of your choice (paper, encrypted storage, dedicated hardware), never on a
+server or in code.</p>
+
+<h3>2.5 No elliptic curves</h3>
+<p>The chain uses neither ECDSA, ECDH, secp256k1, P-256, Ed25519, nor pairings.
+Elliptic-curve discrete-logarithm attacks — including the cube-root <i>n</i><sup>1/3</sup>
+attacks with precomputation mentioned in 2026 against P-256 or Curve25519 — are therefore
+irrelevant here: there is no curve point to attack. The only assumptions are those of
+Euclidean lattices (ML-DSA, ML-KEM), error-correcting codes (HQC), and hashing
+(SLH-DSA, SHA3-512).</p>
+
+<h2>3. Transactions</h2>
+<p>A transaction is a quadruple <i>tx</i> = (version, inputs, outputs, locktime). Each
+input references an unspent output (UTXO) by (<i>txid</i>, <i>vout</i>), a sequence, and
+carries a witness (<i>pk</i>, <i>σ</i>). Each output carries a value and an address:</p>
+<p class="eq">input <span class="op">=</span> (<i>txid</i><sub>prev</sub>, <i>vout</i>, <i>sequence</i>, <i>pk</i>, <i>σ</i>),
+&nbsp;&nbsp; output <span class="op">=</span> (<i>value</i>, <i>address</i>).</p>
+<p>The transaction identity excludes the witness; the witness is committed separately:</p>
+<p class="eq"><i>txid</i> <span class="op">=</span> <i>H</i><sub>“NQ-TXID-v1”</sub>(body(<i>tx</i>)),
+&nbsp;&nbsp; <i>wtxid</i> <span class="op">=</span> <i>H</i><sub>“NQ-WTXID-v1”</sub>(full <i>tx</i>).</p>
+<p>The signed message for the input with index <i>j</i> is:</p>
+<p class="eq"><i>h<sub>j</sub></i> <span class="op">=</span>
+<i>H</i><sub>“NQ-SIGHASH-v1”</sub>(<i>txid</i> ‖ <i>j</i><sub>le32</sub>).</p>
+<p>Validating an input requires the conjunction:</p>
+<p class="eq"><i>A</i>(<i>pk</i>) <span class="op">=</span> <i>a</i><sub>prev</sub>
+<span class="op">∧</span> Verify(<i>pk</i>, <i>h<sub>j</sub></i>, <i>σ</i>) <span class="op">=</span> 1.</p>
+<p>A transaction with 1 input / 2 outputs occupies about 37.2 KB (witness of 37,075 B);
+a transaction with 2 inputs occupies about 74 KB. The block size is limited to 32 MiB
+(≈ 400 simple transactions per block). Dust is fixed at 546 base units. A coinbase
+output is spendable only from height <i>h</i> + 100.</p>
+<p>Each block contains exactly one coinbase transaction, in first position, without a
+witness, and no other. The coinbase may claim at most:</p>
+<p class="eq">Σ coinbase outputs <span class="op">≤</span> <i>S</i>(<i>h</i>) <span class="op">+</span> Σ<sub>tx</sub> fee(<i>tx</i>),
+&nbsp;&nbsp; fee(<i>tx</i>) <span class="op">=</span> Σ inputs <span class="op">−</span> Σ outputs.</p>
+
+<h2>4. Proof of work and timestamping</h2>
+<p>The block header is <i>hdr</i> = (version, height, <i>prev_hash</i> 64 B,
+<i>merkle_root</i> 64 B, timestamp, <i>bits</i>, <i>nonce</i>). The block identity is
+distinct from the proof-of-work value:</p>
+<p class="eq"><i>B</i> <span class="op">=</span> <i>H</i><sub>“NQ-BLOCK-v1”</sub>(<i>hdr</i>) ∈ {0,1}<sup>512</sup>,
+&nbsp;&nbsp; <i>H</i><sub>pow</sub> <span class="op">=</span> RandomX<sub><i>k</i></sub>(<i>hdr</i>) ∈ {0,1}<sup>256</sup>,</p>
+<p>where <i>k</i> = trunc<sub>32</sub>(<i>H</i>(“NQ-RANDOMX-KEY-v1”)). The proof-of-work
+condition is the 256-bit integer inequality:</p>
+<p class="eq"><i>H</i><sub>pow</sub> <span class="op">≤</span> <i>T</i>(<i>bits</i>),
+&nbsp;&nbsp; <i>T</i> <span class="op">=</span> <i>m</i> · 256<sup><i>e</i>−3</sup>,
+&nbsp; <i>bits</i> <span class="op">=</span> (<i>e</i> ≪ 24) | <i>m</i>,</p>
+<p>with <i>m</i> ∈ [0, 2<sup>23</sup>−1] and <i>T</i> ≤ <i>T</i><sub>limit</sub>
+(<i>bits</i> = 0x1e0fffff on mainnet; 0x207fffff is reserved for development tests). The expected number of trials
+to find a block is 2<sup>256</sup>/<i>T</i>; the target aims for a 600-second interval
+between blocks. RandomX is a memory-hard function designed to remain efficient on CPUs
+(anti-ASIC and anti-GPU).</p>
+<p>The Merkle root commits to the set of transactions with domain separation:</p>
+<p class="eq">leaf(<i>txid</i>) <span class="op">=</span> <i>H</i><sub>“NQ-MERKLE-LEAF-v1”</sub>(<i>txid</i>),
+&nbsp;&nbsp; node(<i>L</i>, <i>R</i>) <span class="op">=</span> <i>H</i><sub>“NQ-MERKLE-NODE-v1”</sub>(<i>L</i> ‖ <i>R</i>).</p>
+<p>Retargeting occurs every 2,016 blocks. With
+<i>T</i><sub>span</sub> = 600 × 2,016 = 1,209,600 s, the actual time
+Δ = <i>ts</i><sub>last</sub> − <i>ts</i><sub>first</sub> is bounded in
+[<i>T</i><sub>span</sub>/4, 4<i>T</i><sub>span</sub>], then:</p>
+<p class="eq"><i>T</i><sub>next</sub> <span class="op">=</span>
+min( <i>T</i><sub>prev</sub> · clamp(Δ, <i>T</i><sub>span</sub>/4, 4<i>T</i><sub>span</sub>) / <i>T</i><sub>span</sub>, <i>T</i><sub>limit</sub> ).</p>
+<p>The cumulative work of a branch is:</p>
+<p class="eq"><i>W</i> <span class="op">=</span> Σ<sub><i>i</i></sub> ⌊ 2<sup>256</sup> / (<i>T<sub>i</sub></i> + 1) ⌋.</p>
+<p>Between two blocks of the same epoch, <i>bits</i> must be identical to that of the
+parent; at a height multiple of 2,016, it must be exactly
+<i>T</i><sub>next</sub>. A branch replaces the active chain only if its cumulative work
+is <i>strictly</i> greater; on equal work, the current chain is kept.</p>
+<p>Timestamping is bounded by the median of the last 11 blocks
+(<i>median-time-past</i>): every block must have a <i>timestamp</i> strictly greater,
+and a future drift of more than 2 hours relative to the local clock is rejected; this
+protects retargeting from a <i>time-warp</i> attack. The coinbase commits to its height
+(<i>sequence</i> = height, BIP34-style), which guarantees a unique coinbase
+<i>txid</i> per block. The cost of hybrid verification is explicitly bounded per block
+(2,048 “sigops”) and per mempool (4,096).</p>
+<p>Block 0 “Exode” is a special case, not subject to proof of work. Its identity is the
+commitment:</p>
+<p class="eq"><i>G</i> <span class="op">=</span> <i>H</i><sub>“NQ-GENESIS-v1”</sub>(name ‖ 4 ‖ ‖<sub><i>i</i>=1..4</sub> (<i>address<sub>i</sub></i> ‖ <i>amount<sub>i</sub></i>)),</p>
+<p>namely <span class="mono">b2edf77e…bfdf2f68</span> for Exode. Block 1 points to
+<i>G</i> via <i>prev_hash</i>. A new node starts from the signed genesis checkpoint
+(height 0, hash <i>G</i>), which constitutes its trust anchor.</p>
+
+<h2>5. Network and transaction lifecycle</h2>
+<p>Blocks and transactions are exchanged between peer nodes. A node validates each
+block before accepting it: link to a known parent, height equal to that of the parent
+plus one, expected <i>bits</i>, structure, Merkle root, RandomX proof of work, absence of
+contradiction with a checkpoint, and UTXO rules. A failure leaves the state unchanged.
+Figure 1 summarizes the lifecycle of a payment.</p>
+
+<svg class="diagram" viewBox="0 0 720 122" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif" font-size="10.5" fill="#000" stroke="#000">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000" stroke="none"/>
+    </marker>
+  </defs>
+  <g stroke-width="1" fill="#fff">
+    <rect x="4" y="24" width="104" height="58"/>
+    <rect x="126" y="24" width="104" height="58"/>
+    <rect x="248" y="24" width="104" height="58"/>
+    <rect x="370" y="24" width="104" height="58"/>
+    <rect x="492" y="24" width="104" height="58"/>
+    <rect x="612" y="24" width="104" height="58"/>
+  </g>
+  <g text-anchor="middle" stroke="none">
+    <text x="56" y="43" font-weight="bold">1. Sign</text>
+    <text x="56" y="57">wallet</text>
+    <text x="56" y="70">hybrid signature</text>
+    <text x="178" y="43" font-weight="bold">2. Broadcast</text>
+    <text x="178" y="57">peer nodes</text>
+    <text x="178" y="70">verification</text>
+    <text x="300" y="43" font-weight="bold">3. Mempool</text>
+    <text x="300" y="57">waiting</text>
+    <text x="300" y="70">fees, dust</text>
+    <text x="422" y="43" font-weight="bold">4. Block</text>
+    <text x="422" y="57">Merkle + RandomX</text>
+    <text x="422" y="70">prev_hash</text>
+    <text x="544" y="43" font-weight="bold">5. Checkpoint</text>
+    <text x="544" y="57">quorum 5/7</text>
+    <text x="544" y="70">finality</text>
+    <text x="664" y="43" font-weight="bold">6. Receive</text>
+    <text x="664" y="57">UTXO in recipient's name</text>
+    <text x="664" y="70">recipient</text>
+  </g>
+  <g stroke-width="1.2" fill="none" marker-end="url(#a)">
+    <line x1="108" y1="53" x2="124" y2="53"/>
+    <line x1="230" y1="53" x2="246" y2="53"/>
+    <line x1="352" y1="53" x2="368" y2="53"/>
+    <line x1="474" y1="53" x2="490" y2="53"/>
+    <line x1="596" y1="53" x2="610" y2="53"/>
+  </g>
+  <text x="360" y="106" text-anchor="middle" font-size="10" stroke="none">Figure 1 — Transaction lifecycle (steps 1–4 and 6: core coded and tested; step 3 and broadcast: next steps of the plan).</text>
+</svg>
+<p class="cap">Figure 1.</p>
+
+<p><b>Send.</b> The wallet selects the UTXOs to spend, builds the inputs and outputs,
+computes the change, signs <i>h<sub>j</sub></i> for each input with the hybrid key, and
+broadcasts the transaction. Each node verifies the signatures and monetary rules, then
+places it in waiting (mempool). A miner includes it in a block; after 6 blocks it is
+almost certain, and as soon as a checkpoint covers it, it is final.</p>
+<p><b>Receive.</b> The recipient communicates their address <i>A</i>. The sender creates
+an output to <i>A</i>; once the block is validated, the output enters the UTXO set. The
+recipient does not need to be online: they only need to hold the private key
+corresponding to the public key committed in <i>A</i>. To spend later, they sign again,
+without authorization from a third party.</p>
+
+<h2>6. Finality via checkpoints and resistance to reorganizations</h2>
+<p>Every 100 blocks, a quorum of 5 authorities out of 7 signs the pair (height, block
+identity). The signed message is:</p>
+<p class="eq"><i>m</i><sub>cp</sub> <span class="op">=</span>
+<i>H</i><sub>“NQ-CHECKPOINT-v1”</sub>(<i>height</i><sub>be64</sub> ‖ <i>B</i>).</p>
+<p>Each signature is hybrid (34,419 B). A checkpoint is valid only if at least 5 distinct
+signer indices provide a valid signature; a duplicated index is rejected, which
+prevents counting the same authority twice. The finality rules are:</p>
+<ul>
+  <li>reorganization is allowed up to 6 blocks below the tip:
+  <i>fork</i> ≥ <i>tip</i> − 6; beyond that, the branch is rejected;</li>
+  <li>any chain that contradicts a known checkpoint is rejected, even if longer;</li>
+  <li>checkpoints are monotonic: strictly increasing height, never rolling back or a
+  different hash at the same height;</li>
+  <li>a future checkpoint (height greater than the tip) is stored and enforced block by
+  block: the block at that height must have exactly the signed hash;</li>
+  <li>a transaction is final as soon as its block is covered by a checkpoint
+  (≤ 100 blocks); for large amounts, wait for the checkpoint rather than
+  6 confirmations.</li>
+</ul>
+<p>Let an attacker hold a fraction <i>q</i> of the computing power and the honest network
+<i>p</i> = 1 − <i>q</i>. The probability of catching up on a lead of <i>z</i> blocks is
+that of the gambler's ruin problem [1]:</p>
+<p class="eq"><i>P</i><sub>catchup</sub>(<i>z</i>) <span class="op">=</span>
+1 if <i>q</i> ≥ <i>p</i>, &nbsp;&nbsp;
+(<i>q</i>/<i>p</i>)<sup><i>z</i></sup> if <i>q</i> &lt; <i>p</i>.</p>
+<p>With <i>z</i> = 6: <i>q</i> = 0.1 → 10<sup>−6</sup>; <i>q</i> = 0.3 → (3/7)<sup>6</sup>
+≈ 0.0062; <i>q</i> = 0.4 → (2/3)<sup>6</sup> ≈ 0.088. Above all, regardless of <i>q</i>,
+the attacker can no longer rewrite history beyond the last checkpoint: the depth-6
+bound applies independently of computing power, and a contradictory checkpoint is
+rejected. The attacker retains the ability to censor or perform reorganizations
+≤ 6 blocks, hence waiting for the checkpoint on large amounts. Finality relies on the
+assumption that 5 of 7 authorities are honest and that their keys are separate; if 3
+authority keys are compromised, finality falls.</p>
+
+<h2>7. Incentive: subsidy and fees</h2>
+<p>As in [1], the miner who inscribes a block receives a new subsidy plus the fees of the
+included transactions. The subsidy is halved every 210,000-block epoch; epochs are
+aligned on block 1:</p>
+<p class="eq"><i>S</i>(<i>h</i>) <span class="op">=</span>
+⌊ <i>S</i><sub>0</sub> / 2<sup><i>e</i>(<i>h</i>)</sup> ⌋,
+&nbsp;&nbsp; <i>e</i>(<i>h</i>) <span class="op">=</span> ⌊(<i>h</i> − 1)/210,000⌋,
+&nbsp;&nbsp; <i>S</i><sub>0</sub> <span class="op">=</span> 50 × 10<sup>8</sup> base units,</p>
+<p>for <i>e</i> &lt; 64, and <i>S</i>(0) = 0 (block 0 carries no subsidy).
+The maximum coinbase reward at height <i>h</i> is therefore
+<i>S</i>(<i>h</i>) + Σ fees. A coinbase that claims more is rejected; claiming less is
+allowed. The coinbase output is spendable only after 100 blocks, which protects the
+network against recent reorganizations.</p>
+<p>At low hashrate at startup, the initial difficulty is low: an early miner obtains
+blocks at lower marginal cost. This is a structural difficulty advantage, not a promise
+of return. At this stage mining is local (regtest) and no public network is open; the
+advantage exists only at launch and depends on the starting rules (initial difficulty,
+disclosed premine, no hidden allocation, no automatic sale).</p>
+
+<h2>8. Monetary policy and conservation</h2>
+<p>The base unit is worth 10<sup>−8</sup> BQT; the cap is:</p>
+<p class="eq"><i>M</i><sub>max</sub> <span class="op">=</span> 22,000,000 × 10<sup>8</sup>
+<span class="op">=</span> 2.2 × 10<sup>15</sup> base units,</p>
+<p>which fits in a signed 64-bit integer (maximum 9.22 × 10<sup>18</sup>). Block 0
+“Exode” creates the premine <i>P</i> = 1,000,000 × 10<sup>8</sup> units, split into four
+outputs of 250,000 BQT, inscribed in the UTXO set. This premine is disclosed, not hidden:
+it represents 1,000,000 / 22,000,000, or about 4.55% of the maximum supply; the
+corresponding private keys are kept offline and never appear in the repository. The total
+supply after the last issuance epoch is:</p>
+<p class="eq"><i>M</i><sub>total</sub> <span class="op">=</span> <i>P</i> +
+Σ<sub><i>e</i>=0</sub><sup>63</sup> 210,000 · ⌊ 5 × 10<sup>9</sup> / 2<sup><i>e</i></sup> ⌋
+<span class="op">=</span> 2,199,999,997,690,000 units
+<span class="op">=</span> 21,999,999.9769 BQT.</p>
+<p>Indeed ⌊5 × 10<sup>9</sup>/2<sup><i>e</i></sup>⌋ = 0 for <i>e</i> ≥ 33: issuance
+effectively stops at height 6,930,000, and <i>M</i><sub>total</sub> remains strictly
+below <i>M</i><sub>max</sub>. The invariants verified for every block are:</p>
+<ul>
+  <li>each value <i>v</i> satisfies 0 ≤ <i>v</i> ≤ <i>M</i><sub>max</sub>;</li>
+  <li>for each non-coinbase transaction, Σ inputs ≥ Σ outputs, and the difference
+  is the fee;</li>
+  <li>intermediate sums are computed on 128 bits: no overflow possible;</li>
+  <li>Σ coinbase outputs ≤ <i>S</i>(<i>h</i>) + Σ fees;</li>
+  <li>the sum of UTXOs remains equal to the premine plus subsidies actually claimed,
+  hence ≤ <i>M</i><sub>total</sub>.</li>
+</ul>
+
+<h2>9. Security analysis and calculations</h2>
+<p>The targeted security level is NIST level 5 (AES-256 equivalent). Under the standard
+assumptions of the chosen primitives, the minimum work to break a key is:</p>
+<table>
+  <tr><th>Adversary</th><th>Minimum work</th></tr>
+  <tr><td>Classical (generic attack)</td><td>≥ 2<sup>256</sup> operations</td></tr>
+  <tr><td>Quantum (Grover bound)</td><td>≥ 2<sup>128</sup> quantum operations</td></tr>
+  <tr><td>Order of magnitude</td><td>2<sup>128</sup> ops at 10<sup>15</sup> ops/s ≈ 1.1 × 10<sup>16</sup> years</td></tr>
+</table>
+<p class="cap">Table 1 — Minimum work to break a key.</p>
+<p>For the hybrid signature, an adversary must produce a valid signature for both
+components. If <i>C<sub>A</sub></i> and <i>C<sub>B</sub></i> are the costs of breaking
+the two families, the hybrid cost satisfies:</p>
+<p class="eq"><i>C</i><sub>hybrid</sub> <span class="op">≥</span>
+max(<i>C<sub>A</sub></i>, <i>C<sub>B</sub></i>),
+&nbsp;&nbsp; and if one falls (polynomial cost), <i>C</i><sub>hybrid</sub> <span class="op">=</span> the other.</p>
+<p>Thus, a weakness in Euclidean lattices leaves SLH-DSA-SHAKE-256s intact, and a
+weakness in hashing is the root hypothesis that would bring down SLH-DSA as well as
+SHA3-512. Table 2 summarizes resilience per function.</p>
+<table>
+  <tr><th>Function</th><th>Component A</th><th>Component B</th><th>If A falls</th><th>If hashing falls</th></tr>
+  <tr><td>Signature</td><td>ML-DSA-87 (lattices)</td><td>SLH-DSA-SHAKE-256s (hashing)</td><td>B holds</td><td>nothing holds</td></tr>
+  <tr><td>Key exchange</td><td>ML-KEM-1024 (lattices)</td><td>HQC-5 (codes)</td><td>B holds</td><td>—</td></tr>
+  <tr><td>Hashing</td><td>SHA3-512 / SHAKE256</td><td>—</td><td>—</td><td>root hypothesis</td></tr>
+  <tr><td>Proof of work</td><td>RandomX (CPU, anti-ASIC)</td><td>—</td><td>—</td><td>—</td></tr>
+</table>
+<p class="cap">Table 2 — Multi-family resilience.</p>
+<p>Domain separation prevents any collision between uses: a Merkle leaf hash cannot be
+interpreted as a <i>txid</i>, a checkpoint message, or a genesis commitment, because each
+computation prefixes a distinct label. Keys are one-time use: one public key per output,
+which bounds the exposure of a key and prevents its reuse. ML-DSA signatures use fresh
+randomness (<span class="mono">RAND_bytes</span>, never a reused nonce); SLH-DSA is
+stateless and deterministic. No unexplained seed or constant is used: the parameters are
+those of the FIPS 202/203/204/205 standards and the HQC 5.1 specification.</p>
+<p>The cost of a reorganization of depth <i>z</i> follows the formula in §6; the 5/7
+checkpoint adds a bound independent of hashrate. The cost of a brute-force attack on a
+wallet private key is at least that of the hybrid signature (2<sup>256</sup> classical,
+2<sup>128</sup> quantum); encryption at rest adds scrypt (32 MiB per attempt) and
+AES-256-GCM.</p>
+
+<h2>10. Confidentiality</h2>
+<p>Like Bitcoin in v1, the chain offers no confidentiality: amounts and addresses are
+public, and each public key is used for only one output. v2 plans one-time addresses
+derived via hybrid KEM (ML-KEM-1024 + HQC-5) and hybrid PoW + PoS finality with slashing;
+v3 (research) studies hidden amounts via commitments and zk-STARK proofs.</p>
+
+<h2>11. Verification and limitations</h2>
+<p>“Bug-free” is not a proof; we prove invariants and actively search for violations.
+The C++20 code is covered by known test vectors (SHA3-512, SHAKE256, ML-DSA-87,
+SLH-DSA, ML-KEM, HQC-5), round-trip tests and rejection of altered or incomplete
+signatures, monetary simulations (exact total supply, bounds, overflows), and consensus
+tests (reorg ≤ 6 accepted, > 6 rejected, contradictory checkpoint rejected, wrong
+height, wrong Merkle, wrong proof of work, wrong <i>bits</i>, conservation of money). The
+current status is 1,321 successful verifications in Release compilation and under
+ASan/UBSan (crypto, monetary, genesis, transactions, blocks, UTXO/undo, RandomX, chain
+state, reorg, checkpoints, mempool, wallet, authorities, P2P, initial synchronization,
+local TCP transport, SOCKS5 (Tor) and I2P (SAM v3) clients).
+In addition, four libFuzzer fuzzing targets (P2P frames, transactions, blocks, hybrid
+verification): the first 24 h campaign completed with 24 workers, 14,586,873,440
+executions, 0 crash, 0 artifact, 24/24 finished (honest reserve: random signature inputs
+are rejected at the first check, so <code>fuzz_sig</code> barely exercises hybrid
+verification; <code>fuzz_sig2</code>, seeded with a valid signature, is prepared for the
+next 48 h campaign). Static analysis: cppcheck 2.23 and clang-tidy (LLVM 22) clean on
+the source code and tools; zero-ECC guard script
+(<span class="mono">tools/check_guards.sh</span>); CBMC 6.11.0 with strict
+anti-overflow/UB flags: <b>28 <i>VERIFICATION SUCCESSFUL</i> proofs</b> — 6 on monetary
+arithmetic (<span class="mono">src/monetary.cpp</span>) and 22 on critical rules
+(<span class="mono">src/rules.cpp</span>: UTXO/fees, coinbase maturity and reward,
+reorg ≤ 6, checkpoint monotonicity, 5/7 quorum and unique signers, dust, relay fee rate
+without overflow, sigops/capacity, compact target, retarget clamp ×4/÷4, 256-bit
+comparison and chainwork without overflow).</p>
+<p>Assumed limitations of v1: hashing security is the root hypothesis; finality is a
+5-of-7 federation (3 compromised keys bring down finality); the proof-of-work target is
+set to 0x1e0fffff on mainnet (0x207fffff reserved for development tests); confidentiality is none.
+The network remains local (loopback, BQT1 TCP transport): initial synchronization,
+SOCKS5 (Tor) and I2P (SAM v3) clients are done, a first 24 h fuzzing campaign completed
+(14.59 billion executions, 0 crash, 0 artifact); consensus vectors and external audit
+remain to be done before any public opening. A local CI
+(<span class="mono">chain/tools/ci_local.sh</span>) covers the zero-ECC guard, Release,
+ASan/UBSan, fuzzing and CBMC. CBMC covers monetary arithmetic and critical rules;
+full consensus invariant modeling and a complete formal proof (Lean 4 proof assistant)
+are consolidation tracks.</p>
+
+<h2>12. Conclusion</h2>
+<p>We have proposed a peer-to-peer electronic cash system whose security relies on no
+elliptic curve and no trusted third party, but on a multi-family post-quantum hybrid:
+ML-DSA-87 and SLH-DSA-SHAKE-256s for signatures, ML-KEM-1024 and HQC-5 for key exchange,
+SHA3-512/SHAKE256 for hashing, and RandomX for proof of work. The signed 5-of-7
+checkpoints bound reorganizations to 6 blocks and make finality independent of hashrate;
+the monetary policy, Bitcoin-like, is capped at 21,999,999.9769 BQT; conservation
+invariants and security bounds are explicit and verified by the test suite. The
+cryptographic foundation, consensus, mempool, wallet, P2P network, and local TCP
+transport are tested; initial synchronization, SOCKS5 (Tor) and I2P (SAM v3) clients are
+integrated; a first 24 h fuzzing campaign completed (14.59 billion executions, 0 crash,
+0 artifact); consensus vectors and an independent external audit before any public
+network remain.</p>
+<h2>References</h2>
+<ol class="refs">
+  <li>S. Nakamoto, “Bitcoin: A Peer-to-Peer Electronic Cash System”, 2008.</li>
+  <li>NIST FIPS 202, “SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions”, 2015.</li>
+  <li>NIST FIPS 203, “Module-Lattice-Based Key-Encapsulation Mechanism Standard”, 2024.</li>
+  <li>NIST FIPS 204, “Module-Lattice-Based Digital Signature Standard”, 2024.</li>
+  <li>NIST FIPS 205, “Stateless Hash-Based Digital Signature Standard”, 2024.</li>
+  <li>NIST IR 8545, “Status Report on the Fourth Round of the NIST Post-Quantum Cryptography Standardization Process” (HQC selection), 2025.</li>
+  <li>HQC specification v5.1, 2026.</li>
+  <li>RandomX, “Proof of Work algorithm based on random code execution”, specification and source code.</li>
+  <li>OpenSSL 4.1.0; liboqs 0.17.0.</li>
+</ol>
+
+<p class="foot">Working document v1.0 — NAKAMOTO-Q / Bitquantique (BQT). No personal
+data, no private keys. Times and sizes are expressed in base units (1 BQT = 10<sup>8</sup>
+units) and in bytes.</p>
+
+</body>
+</html>

@@ -1,0 +1,12 @@
+chain/build/
+chain/build-*/
+chain/third_party/RandomX/build/
+wallets/
+authorities/
+secret/
+USB/
+*.tmp
+*.DS_Store
+__pycache__/
+
+chain/formal/cbmc/build/

@@ -1,0 +1,152 @@
+<p align="center"><img src="docs/logo.png" width="160" alt="NAKAMOTO-Q — Bitquantique (BQT)"></p>
+
+# NAKAMOTO-Q — Bitquantique (BQT)
+
+NAKAMOTO-Q is an experimental, free and open-source (MIT) post-quantum, hybrid Bitcoin-like blockchain project.
+The chain is **Bitquantique**, its base unit is **BQT**, and its genesis block (block 0)
+is named **Exode**.
+
+**Positioning:** NAKAMOTO-Q is the next chapter of the Nakamoto experiment —
+post-quantum Bitcoin-like electronic cash (proof of work, UTXO, fixed scarcity) with
+fully post-quantum hybrid cryptography.
+
+**Website:** https://nakamoto-q.github.io/Bitquantique/  
+**Repository:** https://github.com/Nakamoto-Q/Bitquantique
+
+The complete technical specification is in [`chain/SPEC.md`](chain/SPEC.md). The public
+whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF
+([`docs/whitepaper.pdf`](docs/whitepaper.pdf)); the security-focused document is
+[`SECURITE.html`](SECURITE.html).
+
+## Repository layout
+
+```
+.
+├── README.md                  this file
+├── LICENSE                    MIT license
+├── WHITEPAPER.md              public whitepaper
+├── SECURITE.html              security and design document
+├── genesis_allocation.json    genesis block allocation (4 public addresses, 250,000 BQT each)
+├── genesis_checkpoint.json    genesis checkpoint signed by 5 of 7 authorities
+├── public/
+│   ├── keys_public.json       public keys, addresses, and amounts for the 4 genesis outputs
+│   └── authorities_public.json public keys for the 7 finality authorities
+├── docs/                      public website sources (GitHub Pages)
+├── tools/                     Python key encapsulation/envelope utilities and sync helper
+└── chain/                     C++20 node, consensus, cryptography, P2P, and tests
+    ├── README.md              build, test, fuzzing, and node usage
+    ├── SPEC.md                full protocol specification
+    ├── CMakeLists.txt         build configuration
+    ├── src/                   core C++20 implementation
+    ├── tools/                 node, wallet, authority, and CI helper tools
+    ├── tests/                 test suite
+    ├── fuzz/                  libFuzzer targets and scripts
+    └── formal/                CBMC formal verification harnesses
+```
+
+## Status and limitations
+
+- **Experimental**: the project is under active development and is not a launched public
+  network. Local operation uses loopback TCP transport (regtest-style setup).
+- **Not audited**: the cryptographic design, consensus rules, and implementation have not
+  yet undergone an independent external security audit.
+- **PoW limit**: `pow_limit = 0x1e0fffff` on mainnet; unit tests run with the dev limit
+  `0x207fffff`.
+- **No public network yet**: initial synchronization, Tor/SOCKS5 and I2P (SAM v3)
+  support are implemented locally; a first 24 h fuzzing campaign completed
+  (24 workers, 14,586,873,440 executions, 0 crash, 0 artifact); external audit remains
+  future work.
+- **Post-quantum hybrid design**: critical functions combine two independent
+  cryptographic families and verify both components (never OR):
+  - signatures: ML-DSA-87 AND SLH-DSA-SHAKE-256s;
+  - key exchange: ML-KEM-1024 AND HQC-5;
+  - hashing: SHA3-512 / SHAKE256;
+  - proof of work: RandomX.
+- **No elliptic curves**: no ECDSA, ECDH, secp256k1, P-256, Ed25519, or RSA/DH
+  primitives are used.
+
+## Security notes
+
+- This repository contains **no private keys and no passphrases**.
+- Private keys are kept offline and are never stored in the repository. Only public
+  keys, addresses, the public genesis allocation, and the signed genesis checkpoint are
+  published here.
+- Never commit secrets, private keys, passphrases, or personal credentials.
+- `public/keys_public.json` and `public/authorities_public.json` contain public material
+  only and are intended to be reproducible and publicly verifiable.
+
+## Build and tests
+
+Dependencies: CMake ≥ 3.20, C++20, OpenSSL 4.1.0 (ML-DSA, SLH-DSA, ML-KEM,
+SHA3/SHAKE), liboqs 0.17.0 (HQC-5), and the bundled RandomX static library under
+`chain/third_party/`.
+
+```bash
+cd chain
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/usr/local -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/nq_tests
+```
+
+Sanitizer build:
+
+```bash
+cd chain
+cmake -S . -B build-asan -DCMAKE_PREFIX_PATH=/usr/local \
+  -DCMAKE_CXX_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer"
+cmake --build build-asan -j
+./build-asan/nq_tests
+```
+
+Local checks (zero-ECC guard, Release and ASan/UBSan tests, optional fuzzing and CBMC):
+
+```bash
+cd chain
+./tools/ci_local.sh
+```
+
+Specific verification helpers:
+
+```bash
+cd chain
+./tools/check_guards.sh
+./fuzz/run_local.sh 10          # 10 seconds per libFuzzer target
+./formal/cbmc/run_cbmc.sh       # CBMC formal proofs
+```
+
+## Local node
+
+The node currently binds to loopback by default:
+
+```bash
+./build/nq_node serve --datadir <dir> --port <p> [--max-seconds <n>]
+./build/nq_node connect --datadir <dir> --peer 127.0.0.1:<p> [--max-seconds <n>]
+```
+
+Optional SOCKS5 (Tor) and I2P SAM v3 connections:
+
+```bash
+./build/nq_node connect --datadir <dir> --peer <host.onion>:<p> \
+  --socks5 127.0.0.1:9050 [--max-seconds <n>]
+./build/nq_node connect --datadir <dir> --peer <destination.i2p> \
+  --i2p-sam 127.0.0.1:7656 [--max-seconds <n>]
+```
+
+## Warning
+
+This is experimental research software. Do not use it to store or transact real value
+until the code has been independently audited and a public network has been formally
+launched. Nothing in this repository is financial advice or a promise of return.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Third-party components bundled in `chain/third_party/`
+(e.g. RandomX) remain under their own licenses (see their respective `LICENSE` files).
+
+## Donations
+
+Bitcoin (BTC, native SegWit / Bech32):
+
+```
+bc1qw935v06jv7ng7ajh8lg26sm0pdxmuwnp453u0g
+```

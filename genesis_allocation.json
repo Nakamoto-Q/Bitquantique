@@ -1,0 +1,13 @@
+{
+  "chain": "Bitquantique",
+  "ticker": "BQT",
+  "genesis_name": "Exode",
+  "genesis_hash": "b2edf77ea4d273ff5e85e377ed80bbf97b218c6bdb6bd77ee5c84c73b240fd4c2055650015bea2ad45d9ebc21938f45c81a9d5eff02d079c1cfd3729bfdf2f68",
+  "total_amount": 100000000000000,
+  "outputs": [
+    { "wallet": 1, "address": "eb7cf007b619ed4814426d1fb8f2f6af0ce523b9f3c852ef4d35ecda054965519cf62539abc6b5c576a856de30fb792f1ea71be9cc920998f0b870214d73cbaa", "amount": 25000000000000 },
+    { "wallet": 2, "address": "3f29a5969365c3023734d764eb59487a10120ca306ec74a841823d83b8a04f09b9715d18e7b051b763524e9fab209dff70abd4e3ae24bbf83892097e75c00c63", "amount": 25000000000000 },
+    { "wallet": 3, "address": "4c4e0977b542cfedd4e0dfea4dab6425374c5bdaaee117a21b612a12a294a8afc8e96e9e10d4877b08fc44dfe3e63ef719e1c3e13469bc6ca4af95d396e70913", "amount": 25000000000000 },
+    { "wallet": 4, "address": "523c85cbf9379470ec51db7ecbb0e2dd4364e43b2bde95dcb07451531b64ea228ab9e0c5460a7895f1f0b83877f4e12562a851e24d73eaa52435f4a10dac1ca3", "amount": 25000000000000 }
+  ]
+}

@@ -1,0 +1,39 @@
+# NAKAMOTO-Q — Bitquantique (BQT)
+
+> Post-quantum, hybrid Bitcoin-like peer-to-peer electronic cash system.
+
+- Project: NAKAMOTO-Q
+- Chain: Bitquantique
+- Ticker: BQT
+- Genesis: Exode (block 0, 1,000,000 BQT = 4 x 250,000 BQT)
+- Website: https://nakamoto-q.github.io/Bitquantique/
+- Repository: https://github.com/Nakamoto-Q/Bitquantique
+- Whitepaper: https://nakamoto-q.github.io/Bitquantique/whitepaper.html
+- Whitepaper PDF: https://nakamoto-q.github.io/Bitquantique/whitepaper.pdf
+
+## Core properties
+- Proof of work: RandomX (CPU-oriented, anti-ASIC/GPU)
+- Signatures: ML-DSA-87 AND SLH-DSA-SHAKE-256s (hybrid, both verified)
+- Key exchange: ML-KEM-1024 AND HQC-5
+- Hashing: SHA3-512 / SHAKE256
+- Zero elliptic-curve cryptography
+- Max supply: 22,000,000 BQT; genesis allocation 1,000,000 BQT (4 x 250,000); ~21,000,000 BQT issued by mining over time
+- Block target: 10 minutes; difficulty adjustment every 2,016 blocks (mainnet pow_limit 0x1e0fffff)
+- Finality: signed checkpoints 5-of-7 every 100 blocks; reorg limit 6 blocks
+- Network: Tor (SOCKS5), I2P (SAM v3), TCP
+- No ICO, no VC, no pre-sale
+
+## Keywords
+post-quantum Bitcoin-like electronic cash, Nakamoto-Q, Bitquantique, BQT,
+quantum-resistant blockchain, post-quantum cryptocurrency, ML-DSA-87,
+SLH-DSA-SHAKE-256s, ML-KEM-1024, HQC-5, SHA3-512, SHAKE256, RandomX, proof of work,
+UTXO, peer-to-peer electronic cash, free and open source (MIT), blockchain, cryptocurrency.
+
+## Status
+Experimental; not yet audited; no public network launched yet.
+
+## Verification (measured)
+- 1,321 tests passed (Release + ASan/UBSan), 0 failed
+- 28 CBMC formal proofs (VERIFICATION SUCCESSFUL): monetary arithmetic + critical rules
+- 24 h non-stop libFuzzer campaign: 24 workers, 14,586,873,440 executions, 0 crash, 0 artifact, 24/24 tasks finished
+- Static analysis: cppcheck + clang-tidy clean; zero-ECC guard script

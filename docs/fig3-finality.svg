@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220" font-family="Century Schoolbook, Times New Roman, Georgia, serif" fill="#0d1117" font-size="13">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0d1117"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="220" fill="#ffffff"/>
+<line x1="40" y1="95" x2="920" y2="95" stroke="#0d1117" stroke-width="1.4"/>
+<line x1="330" y1="60" x2="330" y2="130" stroke="#F7931A" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text x="330" y="48" text-anchor="middle" font-size="12" font-weight="bold" fill="#C76E00">checkpoint (every 100 blocks)</text>
+<rect x="60" y="80" width="30" height="30" rx="3" fill="#fff7ea" stroke="#F7931A"/>
+<rect x="150" y="80" width="30" height="30" rx="3" fill="#ffffff" stroke="#0d1117"/>
+<rect x="240" y="80" width="30" height="30" rx="3" fill="#ffffff" stroke="#0d1117"/>
+<rect x="360" y="80" width="30" height="30" rx="3" fill="#ffffff" stroke="#0d1117"/>
+<rect x="450" y="80" width="30" height="30" rx="3" fill="#ffffff" stroke="#0d1117"/>
+<rect x="540" y="80" width="30" height="30" rx="3" fill="#ffffff" stroke="#0d1117"/>
+<rect x="630" y="80" width="30" height="30" rx="3" fill="#ffffff" stroke="#0d1117"/>
+<rect x="720" y="80" width="30" height="30" rx="3" fill="#ffffff" stroke="#0d1117"/>
+<rect x="785" y="80" width="30" height="30" rx="3" fill="#ffffff" stroke="#0d1117"/>
+<text x="75" y="126" text-anchor="middle" font-size="11">0</text>
+<text x="800" y="126" text-anchor="middle" font-size="11">N</text>
+<circle cx="230" cy="165" r="14" fill="#fff7ea" stroke="#F7931A" stroke-width="1.5"/>
+<text x="230" y="169" text-anchor="middle" font-size="11" fill="#0d1117">1</text>
+<circle cx="272" cy="165" r="14" fill="#fff7ea" stroke="#F7931A" stroke-width="1.5"/>
+<text x="272" y="169" text-anchor="middle" font-size="11" fill="#0d1117">2</text>
+<circle cx="314" cy="165" r="14" fill="#fff7ea" stroke="#F7931A" stroke-width="1.5"/>
+<text x="314" y="169" text-anchor="middle" font-size="11" fill="#0d1117">3</text>
+<circle cx="356" cy="165" r="14" fill="#fff7ea" stroke="#F7931A" stroke-width="1.5"/>
+<text x="356" y="169" text-anchor="middle" font-size="11" fill="#0d1117">4</text>
+<circle cx="398" cy="165" r="14" fill="#fff7ea" stroke="#F7931A" stroke-width="1.5"/>
+<text x="398" y="169" text-anchor="middle" font-size="11" fill="#0d1117">5</text>
+<circle cx="440" cy="165" r="14" fill="#ffffff" stroke="#8b949e" stroke-width="1.5"/>
+<text x="440" y="169" text-anchor="middle" font-size="11" fill="#8b949e">6</text>
+<circle cx="482" cy="165" r="14" fill="#ffffff" stroke="#8b949e" stroke-width="1.5"/>
+<text x="482" y="169" text-anchor="middle" font-size="11" fill="#8b949e">7</text>
+<text x="480" y="205" text-anchor="middle" font-size="12" fill="#57606a">5-of-7 hybrid signatures over SHA3-512("NQ-CHECKPOINT-v1" ‖ height ‖ hash)</text>
+<path d="M 640 112 Q 600 145 560 112" fill="none" stroke="#C76E00" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="600" y="160" text-anchor="middle" font-size="11" fill="#C76E00">reorg ≤ 6 blocks</text>
+</svg>

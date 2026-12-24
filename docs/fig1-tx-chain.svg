@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 175" width="920" height="175" font-family="Century Schoolbook, Times New Roman, Georgia, serif" fill="#0d1117" font-size="13">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0d1117"/></marker>
+  </defs>
+  <rect x="0" y="0" width="920" height="175" fill="#ffffff"/>
+<rect x="20" y="55" width="150" height="70" rx="4" fill="#fff7ea" stroke="#F7931A" stroke-width="1.4"/>
+<text x="95.0" y="82.85" text-anchor="middle" font-size="13">Owner 1</text>
+<text x="95.0" y="97.8" text-anchor="middle" font-size="13">public key</text>
+<line x1="170" y1="90" x2="205" y2="90" stroke="#0d1117" stroke-width="1.4" marker-end="url(#ar)"/>
+<rect x="205" y="55" width="150" height="70" rx="4" fill="#ffffff" stroke="#0d1117" stroke-width="1.4"/>
+<text x="280.0" y="75.7" text-anchor="middle" font-size="13">Verify</text>
+<text x="280.0" y="90.65" text-anchor="middle" font-size="13">ML-DSA-87 +</text>
+<text x="280.0" y="105.6" text-anchor="middle" font-size="13">SLH-DSA-SHAKE-256s</text>
+<line x1="355" y1="90" x2="390" y2="90" stroke="#0d1117" stroke-width="1.4" marker-end="url(#ar)"/>
+<rect x="390" y="55" width="120" height="70" rx="4" fill="#f6f8fa" stroke="#0d1117" stroke-width="1.4"/>
+<text x="450.0" y="82.85" text-anchor="middle" font-size="13">Hash</text>
+<text x="450.0" y="97.8" text-anchor="middle" font-size="13">SHA3-512</text>
+<line x1="510" y1="90" x2="545" y2="90" stroke="#0d1117" stroke-width="1.4" marker-end="url(#ar)"/>
+<rect x="545" y="55" width="150" height="70" rx="4" fill="#f6f8fa" stroke="#0d1117" stroke-width="1.4"/>
+<text x="620.0" y="75.7" text-anchor="middle" font-size="13">Sign with</text>
+<text x="620.0" y="90.65" text-anchor="middle" font-size="13">Owner 1</text>
+<text x="620.0" y="105.6" text-anchor="middle" font-size="13">private key</text>
+<line x1="695" y1="90" x2="730" y2="90" stroke="#0d1117" stroke-width="1.4" marker-end="url(#ar)"/>
+<rect x="730" y="55" width="150" height="70" rx="4" fill="#fff7ea" stroke="#F7931A" stroke-width="1.4"/>
+<text x="805.0" y="82.85" text-anchor="middle" font-size="13">Owner 2</text>
+<text x="805.0" y="97.8" text-anchor="middle" font-size="13">public key</text>
+<text x="450" y="155" text-anchor="middle" font-size="12" fill="#57606a">chain of signatures — each owner signs the hash of the previous transaction and the next owner public key</text>
+</svg>

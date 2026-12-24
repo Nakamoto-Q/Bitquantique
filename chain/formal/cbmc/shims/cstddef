@@ -1,0 +1,5 @@
+#pragma once
+typedef __SIZE_TYPE__ size_t;
+namespace std {
+using ::size_t;
+}
