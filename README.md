@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo.png" width="160" alt="NAKAMOTO-Q — Bitquantique (BQT)"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Nakamoto-Q/Bitquantique/main/docs/logo.png" width="160" alt="NAKAMOTO-Q — Bitquantique (BQT)"></p>
 
 # NAKAMOTO-Q — Bitquantique (BQT)
 
