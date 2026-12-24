@@ -125,7 +125,7 @@ mkdir -p "$DEST"
 
 # Copy without --delete: only overwrites newer code/public files.
 # wallets/, authorities/ and secret/ folders on the key are never modified.
-for item in chain public tools README.md WHITEPAPER.md SECURITE.html genesis_allocation.json genesis_checkpoint.json .gitignore; do
+for item in chain public tools README.md WHITEPAPER.md SECURITY.html genesis_allocation.json genesis_checkpoint.json .gitignore; do
   if [ ! -e "$SRC/$item" ]; then
     continue
   fi

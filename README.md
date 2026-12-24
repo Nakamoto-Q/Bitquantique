@@ -16,7 +16,7 @@ fully post-quantum hybrid cryptography.
 The complete technical specification is in [`chain/SPEC.md`](chain/SPEC.md). The public
 whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF
 ([`docs/whitepaper.pdf`](docs/whitepaper.pdf)); the security-focused document is
-[`SECURITE.html`](SECURITE.html).
+[`SECURITY.html`](SECURITY.html).
 
 ## Repository layout
 
@@ -25,7 +25,7 @@ whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF
 ├── README.md                  this file
 ├── LICENSE                    MIT license
 ├── WHITEPAPER.md              public whitepaper
-├── SECURITE.html              security and design document
+├── SECURITY.html              security and design document
 ├── genesis_allocation.json    genesis block allocation (4 public addresses, 250,000 BQT each)
 ├── genesis_checkpoint.json    genesis checkpoint signed by 5 of 7 authorities
 ├── public/
