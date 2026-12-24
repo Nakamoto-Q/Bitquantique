@@ -10,6 +10,10 @@ is named **Exode**.
 post-quantum Bitcoin-like electronic cash (proof of work, UTXO, fixed scarcity) with
 fully post-quantum hybrid cryptography.
 
+**Zero elliptic curves:** no ECDSA, no secp256k1, no RSA, no classical public-key
+cryptography anywhere — every signature and key exchange is post-quantum hybrid
+(ML-DSA-87 + SLH-DSA-SHAKE-256s, ML-KEM-1024 + HQC-5), and hashing is SHA3-512 / SHAKE256.
+
 **Website:** https://nakamoto-q.github.io/Bitquantique/  
 **Repository:** https://github.com/Nakamoto-Q/Bitquantique
 
