@@ -4,7 +4,7 @@ Post-quantum Nakamoto suite, hybrid across multiple families (lattices + hashing
 Full spec: [`SPEC.md`](SPEC.md).
 
 - **Bitquantique** chain, unit **BQT** (NAKAMOTO-Q project).
-- Block 0 = **Exode** (premine 1,000,000 BQT over 4 public wallets × 250,000 BQT; disclosed purposes: protocol development, security/audits, ecosystem, long-term founder reserve; keys offline).
+- Block 0 = **Exode** (premine 1,000,000 BQT over 4 public wallets × 250,000 BQT; disclosed purposes: protocol development, security/audits, ecosystem, long-term founder reserve; keys offline). Launch is open from the first block; early author mining is disclosed (addresses/totals published).
 - Signatures: **ML-DSA-87 AND SLH-DSA-SHAKE-256s** (both verified).
 - KEM: **ML-KEM-1024 AND HQC-5** (secrets combined by SHA3-512).
 - Hashing: **SHA3-512 / SHAKE256**.

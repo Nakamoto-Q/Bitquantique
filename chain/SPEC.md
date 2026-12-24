@@ -175,12 +175,13 @@ output = value(i64) | script_pubkey = OP_P2QPKH | address(64 B; displayed as bqt
 |---|---|
 | Base unit | 1 / 10⁸ |
 | `MAX_MONEY` | `22,000,000 × 10⁸` = 2,200,000,000,000,000 (fits in int64) |
-| Premine (block 0) | `1,000,000 × 10⁸` distributed over **4 wallets × 250,000** (offline local keys) |
+| Premine (block 0) | `1,000,000 × 10⁸` distributed over **4 public wallets × 250,000** (offline keys); disclosed purposes: protocol development, security/audits, ecosystem, long-term founder reserve |
 | Issuance | from block 1: 50 units/block, /2 every 210,000 blocks, eras aligned on block 1 |
 | Termination | after 64 eras (≈ block 13,440,001) |
 | Actual total issued | **21,999,999.9769** (the 22M cap is never reached or exceeded) |
 | Invariants | each output ∈ [0, MAX_MONEY]; sum outputs ≤ MAX_MONEY; sum inputs ≥ sum outputs; checked arithmetic (no overflow) |
 | Coinbase maturity | 100 blocks |
+| Launch philosophy | Open from the first block: the first coins are earned by whoever expends the CPU time. Early mining by the author is disclosed (addresses and totals published); no hidden allocation exists beyond the disclosed genesis. RandomX PoW is open to anyone; the security of the chain rests on the cost of the work, not on who performs it. |
 
 Block 0: named **“Exode”** — **special** coinbase of 1,000,000 split into
 **4 outputs of 250,000** (wallets 1 to 4), inscribed in the UTXO set (unlike
