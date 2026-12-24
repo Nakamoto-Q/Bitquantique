@@ -38,7 +38,7 @@ h1,h2,h3{line-height:1.25}
 
 /* Hero */
 .hero{text-align:center;padding:56px 0 36px}
-.hero .logo{width:132px;height:132px;border-radius:26px;margin-bottom:20px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.hero .logo{width:100%;max-width:600px;height:auto;border-radius:16px;margin-bottom:24px;box-shadow:0 8px 24px rgba(0,0,0,.10)}
 .hero h1{font-size:42px;letter-spacing:.01em;border:none;margin:0 0 8px}
 .hero .tagline{font-size:20px;color:var(--muted);margin:0 auto;max-width:640px}
 .hero .tagline strong{color:var(--ink)}
@@ -100,7 +100,7 @@ h1,h2,h3{line-height:1.25}
 @media (max-width:480px){
   body{padding:0 15px 40px}
   .hero{padding:36px 0 24px}
-  .hero .logo{width:104px;height:104px}
+  .hero .logo{max-width:420px}
   .hero h1{font-size:30px}
   .hero .tagline{font-size:17px}
   .stats{grid-template-columns:repeat(2,1fr)}
