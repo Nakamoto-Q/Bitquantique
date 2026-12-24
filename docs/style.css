@@ -38,6 +38,7 @@ h1,h2,h3{line-height:1.25}
 
 /* Hero */
 .hero{text-align:center;padding:56px 0 36px}
+.hero h1,.brand span{font-family:"Times New Roman",Times,serif;font-weight:700}
 .hero .logo{width:100%;max-width:600px;height:auto;border-radius:16px;margin-bottom:24px;box-shadow:0 8px 24px rgba(0,0,0,.10)}
 .hero h1{font-size:42px;letter-spacing:.01em;border:none;margin:0 0 8px}
 .hero .tagline{font-size:20px;color:var(--muted);margin:0 auto;max-width:640px}
