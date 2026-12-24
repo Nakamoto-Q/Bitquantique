@@ -7,7 +7,7 @@
 
 namespace nq {
 
-// Chain parameters of NAKAMOTO-Q, "la suite de Nakamoto".
+// Chain parameters of NAKAMOTO-Q, the next chapter of the Nakamoto experiment.
 inline constexpr const char* kChainName = "Bitquantique";
 inline constexpr const char* kCurrencyName = "Bitquantique";
 inline constexpr const char* kCurrencyTicker = "BQT";
