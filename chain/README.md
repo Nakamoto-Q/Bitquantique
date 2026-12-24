@@ -42,8 +42,8 @@ Full spec: [`SPEC.md`](SPEC.md).
 
 ## Dependencies
 
-- OpenSSL **4.1.0** (ML-DSA, SLH-DSA, ML-KEM, SHA3/SHAKE) — `/usr/local`
-- liboqs **0.17.0** (HQC-5) — `brew install liboqs`
+- OpenSSL **4.1.0** (ML-DSA, SLH-DSA, ML-KEM, SHA3/SHAKE) — install via your package manager or build from source
+- liboqs **0.17.0** (HQC-5) — install via your package manager or build from source
 - RandomX (source in `third_party/RandomX`, static library `third_party/lib/librandomx.a`)
 - CMake ≥ 3.20, C++20
 
