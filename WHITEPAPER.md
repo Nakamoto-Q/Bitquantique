@@ -210,9 +210,12 @@ entirely to transaction fees and be completely inflation-free.
 The first block pays 50 BQT; the subsidy halves every 210,000 blocks until it becomes
 zero after 64 eras, around block 13,440,001. The total actually issued is
 21,999,999.9769 BQT, never reaching the 22,000,000 BQT cap. Genesis block Exode carries
-a premine of 1,000,000 BQT, split into four outputs of 250,000 BQT each, or about 4.55%
-of the maximum supply; the premine is disclosed, and its keys are kept offline and are
-not part of the repository. Coinbase outputs mature after 100 blocks. Fees are collected
+a premine of 1,000,000 BQT, split into four public outputs of 250,000 BQT each, or
+about 4.55% of the maximum supply. It is a disclosed genesis allocation with four
+distinct purposes: (1) protocol development, (2) security (external audits and bug
+bounty), (3) ecosystem (developer grants, documentation, seed infrastructure), and
+(4) long-term founder reserve. The four addresses are public (genesis_allocation.json)
+and their keys are kept offline and are not part of the repository. Coinbase outputs mature after 100 blocks. Fees are collected
 by the miner of the block; the mempool is capped at 1,024 transactions or 8 MiB, orders
 transactions by fee rate, and evicts descendants of the lowest fee-rate entries first.
 

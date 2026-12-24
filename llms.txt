@@ -5,7 +5,7 @@
 - Project: NAKAMOTO-Q
 - Chain: Bitquantique
 - Ticker: BQT
-- Genesis: Exode (block 0, 1,000,000 BQT = 4 x 250,000 BQT)
+- Genesis: Exode (block 0, 1,000,000 BQT = 4 x 250,000 BQT; public addresses, keys offline; four disclosed purposes: protocol development, security/audits, ecosystem, long-term founder reserve)
 - Website: https://nakamoto-q.github.io/Bitquantique/
 - Repository: https://github.com/Nakamoto-Q/Bitquantique
 - Whitepaper: https://nakamoto-q.github.io/Bitquantique/whitepaper.html
@@ -17,7 +17,7 @@
 - Key exchange: ML-KEM-1024 AND HQC-5
 - Hashing: SHA3-512 / SHAKE256
 - Zero elliptic-curve cryptography
-- Max supply: 22,000,000 BQT; genesis allocation 1,000,000 BQT (4 x 250,000); ~21,000,000 BQT issued by mining over time
+- Max supply: 22,000,000 BQT; genesis allocation 1,000,000 BQT (4 x 250,000, four disclosed purposes); ~21,000,000 BQT issued by mining over time
 - Block target: 10 minutes; difficulty adjustment every 2,016 blocks (mainnet pow_limit 0x1e0fffff)
 - Finality: signed checkpoints 5-of-7 every 100 blocks; reorg limit 6 blocks
 - Network: Tor (SOCKS5), I2P (SAM v3), TCP

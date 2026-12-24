@@ -14,6 +14,13 @@ fully post-quantum hybrid cryptography.
 cryptography anywhere — every signature and key exchange is post-quantum hybrid
 (ML-DSA-87 + SLH-DSA-SHAKE-256s, ML-KEM-1024 + HQC-5), and hashing is SHA3-512 / SHAKE256.
 
+**Genesis allocation:** the 1,000,000 BQT premine (4.55% of maximum supply) is a
+disclosed allocation in four public wallets of 250,000 BQT each with distinct purposes:
+(1) protocol development, (2) security (external audits, bug bounty), (3) ecosystem
+(developer grants, documentation, seed infrastructure), and (4) long-term founder
+reserve. Addresses are in [`genesis_allocation.json`](genesis_allocation.json); keys are
+kept offline.
+
 **Website:** https://nakamoto-q.github.io/Bitquantique/  
 **Repository:** https://github.com/Nakamoto-Q/Bitquantique
 
