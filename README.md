@@ -21,6 +21,12 @@ disclosed allocation in four public wallets of 250,000 BQT each with distinct pu
 reserve. Addresses are in [`genesis_allocation.json`](genesis_allocation.json); keys are
 kept offline.
 
+**Open from the first block:** the first coins are not assigned; they are earned by
+whoever expends the CPU time. The author may mine early blocks — openly: mining addresses
+and totals are published, and nothing exists outside the disclosed genesis. Proof of work
+is RandomX on general-purpose CPUs, open to anyone; the security of the chain rests on
+the cost of the work, not on who performs it.
+
 **Website:** https://nakamoto-q.github.io/Bitquantique/  
 **Repository:** https://github.com/Nakamoto-Q/Bitquantique
 

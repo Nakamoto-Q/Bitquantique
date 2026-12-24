@@ -219,6 +219,13 @@ and their keys are kept offline and are not part of the repository. Coinbase out
 by the miner of the block; the mempool is capped at 1,024 transactions or 8 MiB, orders
 transactions by fee rate, and evicts descendants of the lowest fee-rate entries first.
 
+**Open from the first block.** The first coins are not assigned; they are earned, by
+whoever expends the CPU time. The author may mine early blocks — openly: mining addresses
+and totals are published, and nothing exists outside the disclosed genesis. Proof of work
+is RandomX on general-purpose CPUs, open to anyone; no party is meant to hold the
+hashrate, and the security of the chain rests on the cost of the work, not on who
+performs it. The ledger is the disclosure.
+
 $$ S = 1 000 000 + 50 × 210 000 × Σ(i=0…63) 2^(−i) = 21 999 999.9769 BQT < 22 000 000 BQT $$
 
 

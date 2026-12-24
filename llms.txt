@@ -22,6 +22,7 @@
 - Finality: signed checkpoints 5-of-7 every 100 blocks; reorg limit 6 blocks
 - Network: Tor (SOCKS5), I2P (SAM v3), TCP
 - No ICO, no VC, no pre-sale
+- Launch: open from the first block; early mining by the author is disclosed (addresses and totals published); RandomX open to anyone
 
 ## Keywords
 post-quantum Bitcoin-like electronic cash, Nakamoto-Q, Bitquantique, BQT,
