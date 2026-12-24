@@ -18,6 +18,12 @@ whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF
 ([`docs/whitepaper.pdf`](docs/whitepaper.pdf)); the security-focused document is
 [`SECURITY.html`](SECURITY.html).
 
+## Provenance and integrity
+
+- Reference release: [v0.1.0](https://github.com/Nakamoto-Q/Bitquantique/releases/tag/v0.1.0) — immutable, SSH-signed tag (verified on GitHub).
+- [`SHA256SUMS`](SHA256SUMS): SHA-256 manifest of every tracked file.
+- [`SHA256SUMS.ots`](SHA256SUMS.ots): OpenTimestamps proof anchoring the manifest in Bitcoin.
+
 ## Repository layout
 
 ```
