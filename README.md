@@ -21,7 +21,7 @@ whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF
 ## Provenance and integrity
 
 - Reference release: [v0.1.0](https://github.com/Nakamoto-Q/Bitquantique/releases/tag/v0.1.0) — immutable, SSH-signed tag (verified on GitHub).
-- [`SHA256SUMS`](SHA256SUMS): SHA-256 manifest of every tracked file.
+- [`SHA256SUMS`](SHA256SUMS): SHA-256 manifest of the v0.1.0 snapshot (tracked files at that tag).
 - [`SHA256SUMS.ots`](SHA256SUMS.ots): OpenTimestamps proof anchoring the manifest in Bitcoin.
 
 ## Repository layout
