@@ -1,6 +1,7 @@
 #include "block.hpp"
 
 #include <set>
+#include <stdexcept>
 
 #include "chainparams.hpp"
 #include "merkle.hpp"

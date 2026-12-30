@@ -1,5 +1,7 @@
 #include "address.hpp"
 
+#include <stdexcept>
+
 #include "hash.hpp"
 #include "sig.hpp"
 

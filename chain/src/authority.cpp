@@ -3,6 +3,7 @@
 #include <openssl/crypto.h>
 
 #include <map>
+#include <stdexcept>
 #include <set>
 #include <sstream>
 #include <string_view>

@@ -3,6 +3,7 @@
 #include <openssl/bn.h>
 
 #include <algorithm>
+#include <stdexcept>
 #include <ctime>
 #include <exception>
 #include <utility>
