@@ -3,37 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Bitquantique (BQT) — NAKAMOTO-Q, a post-quantum Bitcoin-like peer-to-peer electronic cash system and the next chapter of the Satoshi Nakamoto experiment.">
-<meta name="keywords" content="post-quantum Bitcoin-like electronic cash, Nakamoto-Q, Bitquantique, BQT, quantum-resistant blockchain, post-quantum cryptocurrency, ML-DSA-87, SLH-DSA-SHAKE-256s, ML-KEM-1024, HQC-5, SHA3-512, SHAKE256, RandomX, proof of work, UTXO, peer-to-peer electronic cash">
+<meta name="description" content="BitQuantique (BQT) — NAKAMOTO-Q, a post-quantum Bitcoin-like peer-to-peer electronic cash system and the next chapter of the Satoshi Nakamoto experiment.">
+<meta name="keywords" content="post-quantum Bitcoin-like electronic cash, Nakamoto-Q, BitQuantique, BQT, quantum-resistant blockchain, post-quantum cryptocurrency, ML-DSA-87, SLH-DSA-SHAKE-256s, ML-KEM-1024, HQC-5, SHA3-512, SHAKE256, RandomX, proof of work, UTXO, peer-to-peer electronic cash">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="canonical" href="https://nakamoto-q.github.io/Bitquantique/security.html">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="NAKAMOTO-Q — Bitquantique (BQT)">
-<meta property="og:title" content="NAKAMOTO-Q — Bitquantique (BQT): the next chapter of the Nakamoto experiment">
+<meta property="og:site_name" content="NAKAMOTO-Q — BitQuantique (BQT)">
+<meta property="og:title" content="NAKAMOTO-Q — BitQuantique (BQT): the next chapter of the Nakamoto experiment">
 <meta property="og:description" content="Post-quantum Bitcoin-like peer-to-peer electronic cash system. Post-quantum Bitcoin-like electronic cash with hybrid ML-DSA-87 + SLH-DSA signatures, ML-KEM-1024 + HQC-5, RandomX PoW and SHA3-512.">
 <meta property="og:url" content="https://nakamoto-q.github.io/Bitquantique/security.html">
 <meta property="og:image" content="https://nakamoto-q.github.io/Bitquantique/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://nakamoto-q.github.io/Bitquantique/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="NAKAMOTO-Q — Bitquantique (BQT)">
+<meta name="twitter:title" content="NAKAMOTO-Q — BitQuantique (BQT)">
 <meta name="twitter:description" content="The next chapter of the Nakamoto experiment: a post-quantum, hybrid Bitcoin-like peer-to-peer electronic cash, zero elliptic curves system.">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareSourceCode",
-  "name": "NAKAMOTO-Q — Bitquantique (BQT)",
-  "alternateName": ["Bitquantique", "BQT", "Nakamoto-Q", "post-quantum Bitcoin-like electronic cash"],
+  "name": "NAKAMOTO-Q — BitQuantique (BQT)",
+  "alternateName": ["BitQuantique", "BQT", "Nakamoto-Q", "post-quantum Bitcoin-like electronic cash"],
   "description": "Post-quantum, hybrid Bitcoin-like peer-to-peer electronic cash system.",
   "codeRepository": "https://github.com/Nakamoto-Q/Bitquantique",
   "url": "https://nakamoto-q.github.io/Bitquantique/",
   "programmingLanguage": ["C++20", "Python"],
-  "keywords": "post-quantum Bitcoin-like electronic cash, Nakamoto-Q, Bitquantique, BQT, quantum-resistant blockchain, post-quantum cryptocurrency, ML-DSA-87, SLH-DSA-SHAKE-256s, ML-KEM-1024, HQC-5, SHA3-512, SHAKE256, RandomX, proof of work, UTXO, peer-to-peer electronic cash",
+  "keywords": "post-quantum Bitcoin-like electronic cash, Nakamoto-Q, BitQuantique, BQT, quantum-resistant blockchain, post-quantum cryptocurrency, ML-DSA-87, SLH-DSA-SHAKE-256s, ML-KEM-1024, HQC-5, SHA3-512, SHAKE256, RandomX, proof of work, UTXO, peer-to-peer electronic cash",
   "license": "https://github.com/Nakamoto-Q/Bitquantique"
 }
 </script>
-<title>Bitquantique: a hybrid post-quantum peer-to-peer electronic cash system</title>
+<title>BitQuantique: a hybrid post-quantum peer-to-peer electronic cash system</title>
 <style>
   html { background:#ffffff; }
   body {
@@ -109,9 +109,9 @@
 </head>
 <body>
 
-<h1>Bitquantique: a hybrid<br>post-quantum peer-to-peer electronic cash system</h1>
-<p class="meta">NAKAMOTO-Q — Bitquantique chain, unit BQT</p>
-<p class="meta sub">Whitepaper v1.0 — 22 December 2026</p>
+<h1>BitQuantique: a hybrid<br>post-quantum peer-to-peer electronic cash system</h1>
+<p class="meta">NAKAMOTO-Q — BitQuantique chain, unit BQT</p>
+<p class="meta sub">Whitepaper v1.1 — 30 December 2026</p>
 
 <p class="abstract"><b>Abstract.</b> A purely peer-to-peer electronic cash system allows
 direct payments without a financial institution or trusted third party. We propose a new
@@ -127,7 +127,7 @@ last checkpoint impossible, regardless of hashrate. Block 0 “Exode” distribu
 21,999,999.9769 BQT. We give the primitives, formats, conservation invariants, and
 security bounds, then describe the verification status of the code.</p>
 
-<p class="abstract"><b>Positioning.</b> Bitquantique (BQT): a post-quantum hybrid
+<p class="abstract"><b>Positioning.</b> BitQuantique (BQT): a post-quantum hybrid
 Bitcoin-like chain, open and verifiable, with no ICO and no VC, where value is built
 through scarcity and security — not through forced valuation. Mining early means
 participating in the security of a nascent chain at low difficulty, as in 2009.</p>
@@ -147,7 +147,7 @@ hashing — must not bring down the entire system.</p>
 <p>NAKAMOTO-Q addresses both problems through <i>multi-family hybridization</i>: each
 critical function is computed by two independent primitives and is accepted only if both
 verifications succeed. A complete break of one family leaves the other intact. The
-chain, named Bitquantique, uses the BQT unit; its genesis block, “Exode”, was inscribed
+chain, named BitQuantique, uses the BQT unit; its genesis block, “Exode”, was inscribed
 on 21 December 2026.</p>
 <p>This document describes the v1 protocol: primitives and formats (section 2),
 transactions (section 3), proof of work and timestamping (section 4), payment lifecycle
@@ -442,6 +442,7 @@ assumptions of the chosen primitives, the minimum work to break a key is:</p>
   <tr><td>Classical (generic attack)</td><td>≥ 2<sup>256</sup> operations</td></tr>
   <tr><td>Quantum (Grover bound)</td><td>≥ 2<sup>128</sup> quantum operations</td></tr>
   <tr><td>Order of magnitude</td><td>2<sup>128</sup> ops at 10<sup>15</sup> ops/s ≈ 1.1 × 10<sup>16</sup> years</td></tr>
+  <tr><td>At 7.81×10<sup>10</sup> ops/s (10 billion quantum robots at ~7.8 iterations/s)</td><td>≈ 4.36×10<sup>27</sup> s ≈ 1.38×10<sup>20</sup> years ≈ 10 billion times the age of the Universe (13.8 billion years)</td></tr>
 </table>
 <p class="cap">Table 1 — Minimum work to break a key.</p>
 <p>For the hybrid signature, an adversary must produce a valid signature for both
@@ -487,16 +488,19 @@ SLH-DSA, ML-KEM, HQC-5), round-trip tests and rejection of altered or incomplete
 signatures, monetary simulations (exact total supply, bounds, overflows), and consensus
 tests (reorg ≤ 6 accepted, > 6 rejected, contradictory checkpoint rejected, wrong
 height, wrong Merkle, wrong proof of work, wrong <i>bits</i>, conservation of money). The
-current status is 1,321 successful verifications in Release compilation and under
+current status is 1,714 successful verifications in Release compilation and under
 ASan/UBSan (crypto, monetary, genesis, transactions, blocks, UTXO/undo, RandomX, chain
 state, reorg, checkpoints, mempool, wallet, authorities, P2P, initial synchronization,
 local TCP transport, SOCKS5 (Tor) and I2P (SAM v3) clients).
-In addition, four libFuzzer fuzzing targets (P2P frames, transactions, blocks, hybrid
-verification): the first 24 h campaign completed with 24 workers, 14,586,873,440
-executions, 0 crash, 0 artifact, 24/24 finished (honest reserve: random signature inputs
-are rejected at the first check, so <code>fuzz_sig</code> barely exercises hybrid
-verification; <code>fuzz_sig2</code>, seeded with a valid signature, is prepared for the
-next 48 h campaign). Static analysis: cppcheck 2.23 and clang-tidy (LLVM 22) clean on
+In addition, five libFuzzer fuzzing targets (P2P frames, transactions, blocks, hybrid
+verification, stateful P2P): the first 24 h campaign (24 workers, 14,586,873,440
+executions, 0 crash, 0 artifact, 24/24) and the 72 h Fuzzing-2 campaign (25 workers,
+46,754,432,987 executions, 0 crash, 0 artifact, 0 OOM, 25/25) completed —
+61,341,306,427 executions in total. Honest reserve: random signature inputs are rejected
+at the first check, so <code>fuzz_sig</code> barely exercises hybrid verification;
+<code>fuzz_sig2</code>, seeded with a valid signature, exercises the ML-DSA-87 +
+SLH-DSA-SHAKE-256s verification path; a clean fuzzing pass is not a formal proof —
+verification remains covered by tests, CBMC and the future external audit. Static analysis: cppcheck 2.23 and clang-tidy (LLVM 22) clean on
 the source code and tools; zero-ECC guard script
 (<span class="mono">tools/check_guards.sh</span>); CBMC 6.11.0 with strict
 anti-overflow/UB flags: <b>28 <i>VERIFICATION SUCCESSFUL</i> proofs</b> — 6 on monetary
@@ -509,8 +513,8 @@ comparison and chainwork without overflow).</p>
 5-of-7 federation (3 compromised keys bring down finality); the proof-of-work target is
 set to 0x1e0fffff on mainnet (0x207fffff reserved for development tests); confidentiality is none.
 The network remains local (loopback, BQT1 TCP transport): initial synchronization,
-SOCKS5 (Tor) and I2P (SAM v3) clients are done, a first 24 h fuzzing campaign completed
-(14.59 billion executions, 0 crash, 0 artifact); consensus vectors and external audit
+SOCKS5 (Tor) and I2P (SAM v3) clients are done, two fuzzing campaigns completed (24 h + 72 h,
+61.34 billion executions in total, 0 crash, 0 artifact); consensus vectors and external audit
 remain to be done before any public opening. A local CI
 (<span class="mono">chain/tools/ci_local.sh</span>) covers the zero-ECC guard, Release,
 ASan/UBSan, fuzzing and CBMC. CBMC covers monetary arithmetic and critical rules;
@@ -527,8 +531,8 @@ the monetary policy, Bitcoin-like, is capped at 21,999,999.9769 BQT; conservatio
 invariants and security bounds are explicit and verified by the test suite. The
 cryptographic foundation, consensus, mempool, wallet, P2P network, and local TCP
 transport are tested; initial synchronization, SOCKS5 (Tor) and I2P (SAM v3) clients are
-integrated; a first 24 h fuzzing campaign completed (14.59 billion executions, 0 crash,
-0 artifact); consensus vectors and an independent external audit before any public
+integrated; two fuzzing campaigns completed (24 h + 72 h, 61.34 billion executions in total,
+0 crash, 0 artifact); consensus vectors and an independent external audit before any public
 network remain.</p>
 <h2>References</h2>
 <ol class="refs">
@@ -543,7 +547,7 @@ network remain.</p>
   <li>OpenSSL 4.1.0; liboqs 0.17.0.</li>
 </ol>
 
-<p class="foot">Working document v1.0 — NAKAMOTO-Q / Bitquantique (BQT). No personal
+<p class="foot">Working document v1.1 — NAKAMOTO-Q / BitQuantique (BQT). No personal
 data, no private keys. Times and sizes are expressed in base units (1 BQT = 10<sup>8</sup>
 units) and in bytes.</p>
 

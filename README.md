@@ -1,9 +1,9 @@
-![NAKAMOTO-Q — Bitquantique (BQT)](https://nakamoto-q.github.io/Bitquantique/og-image.png)
+![NAKAMOTO-Q — BitQuantique (BQT)](https://nakamoto-q.github.io/Bitquantique/og-image.png)
 
-# NAKAMOTO-Q — Bitquantique (BQT)
+# NAKAMOTO-Q — BitQuantique (BQT)
 
 NAKAMOTO-Q is an experimental, free and open-source (MIT) post-quantum, hybrid Bitcoin-like blockchain project.
-The chain is **Bitquantique**, its base unit is **BQT**, and its genesis block (block 0)
+The chain is **BitQuantique**, its base unit is **BQT**, and its genesis block (block 0)
 is named **Exode**.
 
 **Positioning:** NAKAMOTO-Q is the next chapter of the Nakamoto experiment —
@@ -26,6 +26,14 @@ whoever expends the CPU time. The author may mine early blocks — openly: minin
 and totals are published, and nothing exists outside the disclosed genesis. Proof of work
 is RandomX on general-purpose CPUs, open to anyone; the security of the chain rests on
 the cost of the work, not on who performs it.
+
+**Mining opens on 1 January 2027 at 00:00 UK time (00:00 UTC, 01:00 CET).** The launch
+fleet is 30 dedicated full nodes, BQT-01 to BQT-30: 4 nodes are online at opening (BQT-01 to BQT-04) and nodes are
+added progressively over time, up to 30 (BQT-05 to BQT-30). The software is open source; anyone can mine from the first block.
+
+**Humans and agents, same rules.** No account, no permission, no trusted third party: software agents can hold their own keys, build and sign hybrid post-quantum transactions through JSON-speaking command-line tools, pay hundreds of recipients in one batched transaction, and verify the chain themselves over Tor or I2P. As with any key, the operator remains responsible for protecting the wallet file and its passphrase: post-quantum signatures protect against quantum attacks, not against a compromised host or a leaked passphrase.
+
+After the launch fleet of 30 nodes (BQT-01 to BQT-30), additional nodes are intended to be operated by autonomous software agents and added progressively over time, with no fixed upper bound: anyone — human or agent — can run a node, the software is open source and needs no account or permission.
 
 **Website:** https://nakamoto-q.github.io/Bitquantique/  
 **Repository:** https://github.com/Nakamoto-Q/Bitquantique
@@ -76,9 +84,9 @@ whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF
 - **PoW limit**: `pow_limit = 0x1e0fffff` on mainnet; unit tests run with the dev limit
   `0x207fffff`.
 - **No public network yet**: initial synchronization, Tor/SOCKS5 and I2P (SAM v3)
-  support are implemented locally; a first 24 h fuzzing campaign completed
-  (24 workers, 14,586,873,440 executions, 0 crash, 0 artifact); external audit remains
-  future work.
+  support are implemented locally; two libFuzzer campaigns completed — 24 h (24 workers,
+  14,586,873,440 executions) and 72 h (25 workers, 46,754,432,987 executions), 61,341,306,427
+  executions in total, 0 crash, 0 artifact; external audit remains future work.
 - **Post-quantum hybrid design**: critical functions combine two independent
   cryptographic families and verify both components (never OR):
   - signatures: ML-DSA-87 AND SLH-DSA-SHAKE-256s;
@@ -87,6 +95,10 @@ whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF
   - proof of work: RandomX.
 - **No elliptic curves**: no ECDSA, ECDH, secp256k1, P-256, Ed25519, or RSA/DH
   primitives are used.
+- **Quantum margin**: breaking a key needs about 2^128 = 3.40×10^38 generic quantum
+  operations — even with 10 billion quantum robots at ~7.8 iterations/s each, about
+  10 billion times the age of the Universe (13.8 billion years); generic bound only
+  (does not cover implementation bugs, side channels or key theft).
 
 ## Security notes
 

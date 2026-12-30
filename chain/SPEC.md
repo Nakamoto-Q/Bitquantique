@@ -1,6 +1,6 @@
 # NAKAMOTO-Q — Specification v1.0
 
-> **Project: NAKAMOTO-Q · Chain: Bitquantique · Unit: BQT · Block 0: “Exode”**
+> **Project: NAKAMOTO-Q · Chain: BitQuantique · Unit: BQT · Block 0: “Exode”**
 >
 > Nakamoto's Bitcoin suite, quantum-resistant and **hybrid across multiple families**:
 > a weakening of lattices (such as the Anthropic papers of 11/2026 on ML-KEM/ML-DSA)

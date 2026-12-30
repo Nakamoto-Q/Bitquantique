@@ -1,14 +1,16 @@
-# Bitquantique: A Post-Quantum Peer-to-Peer Electronic Cash System
+# BitQuantique: A Post-Quantum Peer-to-Peer Electronic Cash System
 
 **NAKAMOTO-Q**
 `bitquantique@proton.me`
+
+*Version 1.1 — 30 December 2026 · supersedes version 1.0*
 
 *Abstract. A purely peer-to-peer version of electronic cash would allow online payments
 to be sent directly from one party to another without going through a financial
 institution. Digital signatures provide part of the solution, but the main benefits are
 lost if a trusted third party is still required to prevent double-spending. We propose a
 solution to the double-spending problem using a peer-to-peer network secured by
-post-quantum hybrid cryptography and proof of work. The chain is called Bitquantique,
+post-quantum hybrid cryptography and proof of work. The chain is called BitQuantique,
 its unit is BQT, and its genesis block is named Exode. Every critical function combines
 two independent post-quantum families and verifies both: ML-DSA-87 and
 SLH-DSA-SHAKE-256s for signatures, ML-KEM-1024 and HQC-5 for key exchange, SHA3-512 and
@@ -18,6 +20,8 @@ blocks bound reorganizations to 6 blocks; a new node anchors on the signed genes
 checkpoint. The network timestamps transactions by hashing them into an ongoing chain
 of hash-based proof of work, forming a record that cannot be changed without redoing the
 proof of work.*
+
+Version 1.1 keeps the version 1.0 consensus rules unchanged and documents the V2 engineering work — batched payments, UTXO sweeps, compact block relay, a verified-transaction cache, parallel block verification, hardened finality and network limits, key memory hardening, and an off-consensus mining guard — together with the design of a proof-of-stake finality tier with slashing, specified but not yet active.
 
 ## 1. Introduction
 
@@ -50,7 +54,7 @@ blocks with a 5-of-7 quorum, reorganizations are limited to 6 blocks, and any ch
 contradicts a known checkpoint is rejected. A new node starts from the signed genesis
 checkpoint.
 
-The chain is called Bitquantique, its unit is BQT, and its genesis block is named Exode.
+The chain is called BitQuantique, its unit is BQT, and its genesis block is named Exode.
 The proof-of-work function is RandomX [7], oriented to general-purpose CPUs.
 
 ## 2. Transactions
@@ -226,6 +230,10 @@ is RandomX on general-purpose CPUs, open to anyone; no party is meant to hold th
 hashrate, and the security of the chain rests on the cost of the work, not on who
 performs it. The ledger is the disclosure.
 
+**Mining opens on 1 January 2027 at 00:00 UK time (00:00 UTC, 01:00 CET).** The launch
+fleet is 30 dedicated full nodes, BQT-01 to BQT-30: 4 nodes are online at opening (BQT-01 to BQT-04) and nodes are
+added progressively over time, up to 30 (BQT-05 to BQT-30). The software is open source; anyone can mine from the first block.
+
 $$ S = 1 000 000 + 50 × 210 000 × Σ(i=0…63) 2^(−i) = 21 999 999.9769 BQT < 22 000 000 BQT $$
 
 
@@ -284,8 +292,12 @@ transaction id and index; outputs below the dust threshold of 546 units are adde
 fee rather than creating dust; and a change output goes back to the sending wallet unless
 it would fall below dust. An input requires its hybrid signature, which is 34,419 bytes;
 a transaction with n inputs and m outputs occupies 16 + 37,155 × n + 76 × m bytes. This
-makes transactions larger than the elliptic-curve equivalent, and the block limits and
-signature budget are sized accordingly. The number of inputs and outputs is bounded by
+makes transactions larger than the elliptic-curve equivalent: a hybrid post-quantum
+signature is roughly 500 times larger than an elliptic-curve signature. That size is the
+price of security. No elliptic curve exists anywhere in the system, so there is no Shor
+attack surface; 32 MiB blocks, batched payments and sweeps keep payment capacity high
+while every input still carries its full hybrid witness, and the signature budget is
+sized accordingly. The number of inputs and outputs is bounded by
 the 1 MiB per-transaction and 32 MiB per-block limits.
 
 $$ fee = ⌈ size × rate / 1000 ⌉      size = 16 + 37 155 × n + 76 × m $$
@@ -307,12 +319,114 @@ them from being linked to a common owner. Some linking is still unavoidable with
 multi-input transactions, which necessarily reveal that their inputs were owned by the
 same owner. In v1, amounts and addresses are public, as in the original model. Nodes can
 be reached over Tor and I2P, which keeps the network layer separate from the transaction
-graph. Version 2 plans one-time addresses derived from the hybrid key encapsulation
-mechanism; version 3 is a research track exploring hidden amounts with commitments and
-zero-knowledge proofs.
+graph. The version 2 upgrade specified in `chain/SPEC_V2.md` replaces the checkpoint federation
+with a proof-of-stake finality tier; one-time addresses derived from the hybrid key
+encapsulation mechanism and hidden amounts with commitments and zero-knowledge proofs are
+research tracks for later versions (v3).
 
 ![Figure 5. Privacy: traditional vs peer-to-peer.](docs/fig5-privacy.png)
 
+
+
+## 13. Version 2 engineering (consensus unchanged)
+
+Version 1.1 documents the V2 engineering work built on the version 1.0 rules. No consensus
+parameter changes: the genesis block Exode, the premine, the 21,999,999.9769 BQT cap, the
+proof-of-work limit `0x1e0fffff`, the 100-block coinbase maturity, the 5-of-7 checkpoints
+every 100 blocks, the 6-block reorganization bound and every cryptographic primitive are
+identical to version 1.0.
+
+**Batched payments and UTXO sweep.** A batched payment spends its inputs and pays many
+recipients in one transaction, so a single hybrid witness (37,155 bytes) covers every
+output. A transaction with one input paying 100 outputs occupies 44,847 bytes, about
+448 bytes per payment, instead of 100 separate transactions at 3,732,300 bytes (37,323
+bytes per payment): roughly 83 times less weight. A 32 MiB block carries about 748 such
+batched transactions, or 74,800 payments, against roughly 450 two-input transactions.
+The sweep command consolidates eligible coinbase and UTXO inputs into a single output,
+up to 28 inputs per transaction under the 1 MiB mempool transaction cap. Coin selection
+stays deterministic (largest input first), every input keeps its full hybrid signature
+verified on both components, and the fee formula is unchanged.
+
+**Compact block relay.** Version 1.1 adds a BIP 152-like compact block relay (message
+types 13 to 17). A block is announced by its header, its coinbase and 6-byte short
+identifiers derived from the wtxid of the expected transactions; a peer rebuilds it from
+its mempool and requests only the missing transactions, falling back to the full block
+after two failed attempts. A reconstructed block goes through the complete validation
+path (structure, coinbase height commitment, Merkle root, RandomX proof of work, UTXO,
+maturity, fees, hybrid signatures, checkpoints). Unsolicited or malformed compact
+messages are penalized; pending compact state is bounded (coinbase at most 4 KiB, pending
+at most 8 MiB) with timeouts and garbage collection.
+
+**Verified-transaction cache and parallel block verification.** A bounded cache (200,000
+entries, thread-safe) stores successful hybrid verifications keyed by wtxid, input index
+and previous-output address: a transaction verified in the mempool is not verified twice
+when a block includes it. Because the key covers the full witness, any mutation changes
+the wtxid and produces a miss; unknown transactions are always verified. Block validation
+performs a consensus and UTXO pre-scan, verifies inputs in parallel (up to 32 threads)
+and applies the UTXO state only if every input is valid, exactly as atomically as before.
+
+**Hardened finality, mempool and network limits.** A reorganization can never remove a
+checkpoint already on the active chain, even through a shorter branch with more work. A
+checkpoint already known (same height and hash) is ignored without re-verification or a
+disk write. After a reorganization, transactions that became invalid and their
+descendants are purged from the mempool, and reload tolerates invalid mempool entries.
+The peer-to-peer layer enforces global and per-peer caps on requested transactions,
+blocks and compact-block state, with timeouts, garbage collection, de-duplicated
+GetData, a bounded outbox with message and byte budgets, and bounded Inv processing.
+
+**Key memory hardening.** Wallet and authority secrets are assembled directly in a
+cleansable buffer without intermediate copies; signing keys, wallets and authority keys
+are non-copyable; move operations wipe the destination; secrets are cleansed on error
+paths including AES-GCM authentication failure; key-generation temporaries are
+RAII-cleaned; core dumps are disabled. The build enables stack protector and FORTIFY
+where available and produces PIE binaries.
+
+**Mining guard (off-consensus).** An optional guard decides whether a miner keeps mining
+against an economic threshold, the greater of a minimum price and cost times one plus a
+margin, with hysteresis, cooldown and a kill switch. It holds no key, signs nothing,
+never takes part in consensus, and fails closed when price data is missing or invalid. It
+is a policy tool for operators, not a protocol rule.
+
+**Agents and automated payments.** An autonomous agent needs no account and no permission. It can generate a wallet, derive its bqt1… address, build, sign and broadcast a transaction — or pay hundreds of recipients in one batched transaction — using the open source command-line tools, and verify every rule of the chain itself. Hybrid post-quantum signatures protect keys meant to remain safe for decades, the horizon over which autonomous software is expected to operate. The chain does not know, and does not need to know, whether a transaction was prepared by a person or by a program. As with any key, the operator remains responsible for protecting the wallet file and its passphrase: post-quantum signatures protect against quantum attacks, not against a compromised host or a leaked passphrase.
+
+After the launch fleet of 30 nodes (BQT-01 to BQT-30), additional nodes are intended to be operated by autonomous software agents and added progressively over time, with no fixed upper bound: anyone — human or agent — can run a node, the software is open source and needs no account or permission.
+
+## 14. Proof-of-stake finality (v2 specification, not active)
+
+The v2 consensus upgrade is a design draft in `chain/SPEC_V2.md`; no v2 consensus code
+exists in version 1.0 and none is activated by version 1.1. It replaces the 5-of-7
+checkpoint federation with economic finality while keeping proof of work for block
+production and Sybil resistance. Validators bond BQT in a UTXO bond output; voting power
+equals bonded stake; at most 128 validators form the active set per epoch. An epoch is
+100 blocks, aligned with the checkpoint interval. A certificate is valid when validators
+holding at least two thirds of the active stake sign the same checkpoint with the same
+hybrid signature (ML-DSA-87 and SLH-DSA-SHAKE-256s, both verified). Once a certificate is
+known, any chain that contradicts it is rejected regardless of work. Equivocation, two
+conflicting votes at the same height, burns the bond (100% slashing); unbonding takes
+2,016 blocks (about two weeks) during which the bond remains slashable. Activation is a
+soft fork after 90% of a 2,016-block window signals support, following a testnet
+rehearsal and an external audit. Limits are stated honestly: proof-of-stake security is
+economic, stake concentration is a risk, long-range attacks are mitigated by bonding
+delays and weak subjectivity, and there is no inactivity slashing in v2.0. The genesis,
+the premine, the supply and the monetary invariants are unchanged.
+
+## 15. What changed in version 1.1
+
+- Title page: Version 1.1, 30 December 2026, supersedes version 1.0.
+- Abstract: one sentence added on the V2 engineering work and the v2 finality design.
+- New section 13: batched payments, UTXO sweep, compact block relay, verified-transaction
+  cache, parallel block verification, hardened finality, mempool and network limits, key
+  memory hardening, and the off-consensus mining guard.
+- New section 14: the proof-of-stake finality specification (draft, not active).
+- New section 15: this change list.
+- Privacy: version numbering clarified (v2 = proof-of-stake finality; later versions =
+  one-time KEM addresses; v3 research = hidden amounts).
+- Status: 1,714 C++ checks in Release and under ASan/UBSan, 28 CBMC proofs, 30 Python
+  mining-guard tests, and two libFuzzer campaigns — 14,586,873,440 executions over 24
+  hours (24 workers) and 46,754,432,987 executions over 72 hours (25 workers) —
+  61,341,306,427 executions in total, 0 crash, 0 artifact, 0 OOM.
+- Reference [12] added (BIP 152 compact block relay).
+- Consensus: unchanged.
 
 ## 11. Calculations
 
@@ -346,7 +460,14 @@ For the cryptographic layer, the hybrid signature requires forging both an ML-DS
 a SLH-DSA-SHAKE-256s signature; the hybrid key exchange combines an ML-KEM-1024 secret and
 an HQC-5 secret with SHA3-512. The security parameter is at least the stronger of the two
 components, at NIST category 5 for the lattice parameters (2²⁵⁶ classical, 2¹²⁸ quantum
-search by Grover). Keys at rest are encrypted with scrypt (N = 32,768, r = 8, p = 1,
+search by Grover). Concretely, breaking a key requires about 2¹²⁸ = 3.40×10³⁸ generic
+quantum operations: even with 10 billion quantum robots each testing about 7.8
+iterations per second (7.81×10¹⁰ iterations/s), it would take 4.36×10²⁷ s, about
+1.38×10²⁰ years — roughly 10 billion times the age of the Universe (13.8 billion years).
+At 10¹⁵ iterations/s it is still about 780,000 times the age of the Universe; at 10¹⁸
+iterations/s (physically unreasonable), still about 780 times. Grover parallelization is
+sub-linear (√S), which only lengthens this time. This is a generic bound: it does not
+cover implementation bugs, side channels or key theft. Keys at rest are encrypted with scrypt (N = 32,768, r = 8, p = 1,
 32 MiB per attempt) and AES-256-GCM with domain-separated associated data.
 
 ## 12. Conclusion
@@ -365,15 +486,17 @@ primitives and verified by an explicit test suite and formal bounds.
 
 The source code, the specification and the public documents are released under the MIT
 license. The project is experimental: it has not yet been independently audited, and no
-public network has been launched. The portable C++20 implementation passes 1,321 tests
+public network has been launched. The portable C++20 implementation passes 1,714 checks
 in Release and under ASan/UBSan; 28 properties are proved with CBMC 6.11.0 under strict
 overflow and bounds flags (6 on monetary arithmetic, 22 on consensus rules); a guard
-script rejects any elliptic-curve primitive; cppcheck and clang-tidy report no warnings;
-and a 24-hour libFuzzer campaign ran 14,586,873,440 executions across 24 workers with 0
-crash and 0 artifact. The mainnet proof-of-work limit is `0x1e0fffff` (0x207fffff is used
-by the unit tests only). Planned for later versions are one-time addresses via hybrid
-KEM, a proof-of-stake finality tier with slashing, hidden amounts, and an independent
-external audit before any public network.
+script rejects any elliptic-curve primitive; the mining guard passes 30 Python tests;
+cppcheck and clang-tidy report no warnings; and two libFuzzer campaigns ran 14,586,873,440
+executions over 24 hours (24 workers) and 46,754,432,987 executions over 72 hours (25
+workers), 61,341,306,427 executions in total, with 0 crash, 0 artifact and 0 OOM. The mainnet proof-of-work limit is `0x1e0fffff`
+(0x207fffff is used by the unit tests only). Planned for later versions are the v2
+proof-of-stake finality tier after testnet rehearsal and external audit, one-time
+addresses via hybrid KEM, hidden amounts, and an independent external audit before any
+public network.
 
 ## References
 
@@ -398,3 +521,4 @@ external audit before any public network.
 [10] A. Back, *Hashcash — A Denial of Service Counter-Measure*, 2002.
 
 [11] OpenSSL 4.1.0; liboqs 0.17.0.
+[12] BIP 152, *Compact Block Relay*, 2016.

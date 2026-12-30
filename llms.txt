@@ -1,9 +1,9 @@
-# NAKAMOTO-Q — Bitquantique (BQT)
+# NAKAMOTO-Q — BitQuantique (BQT)
 
 > Post-quantum, hybrid Bitcoin-like peer-to-peer electronic cash system.
 
 - Project: NAKAMOTO-Q
-- Chain: Bitquantique
+- Chain: BitQuantique
 - Ticker: BQT
 - Genesis: Exode (block 0, 1,000,000 BQT = 4 x 250,000 BQT; public addresses, keys offline; four disclosed purposes: protocol development, security/audits, ecosystem, long-term founder reserve)
 - Website: https://nakamoto-q.github.io/Bitquantique/
@@ -23,9 +23,12 @@
 - Network: Tor (SOCKS5), I2P (SAM v3), TCP
 - No ICO, no VC, no pre-sale
 - Launch: open from the first block; early mining by the author is disclosed (addresses and totals published); RandomX open to anyone
+- Humans and agents, same rules: no account, no permission, no trusted third party; software agents can hold their own keys, build/sign hybrid post-quantum transactions via JSON-speaking CLI tools, batch payments, verify the chain over Tor or I2P; operator protects wallet file + passphrase
+- Next nodes: after the launch fleet of 30 nodes (BQT-01 to BQT-30), additional nodes are intended to be operated by autonomous software agents and added progressively over time, with no fixed upper bound; open source, no account, no permission
+- Mining opens: 1 January 2027, 00:00 UK time (00:00 UTC, 01:00 CET, epoch 1798761600); launch fleet of 30 dedicated nodes BQT-01 to BQT-30 (4 online at opening, BQT-01 to BQT-04; nodes added progressively over time up to 30, BQT-05 to BQT-30); open source, anyone can mine from the first block
 
 ## Keywords
-post-quantum Bitcoin-like electronic cash, Nakamoto-Q, Bitquantique, BQT,
+post-quantum Bitcoin-like electronic cash, Nakamoto-Q, BitQuantique, BQT,
 quantum-resistant blockchain, post-quantum cryptocurrency, ML-DSA-87,
 SLH-DSA-SHAKE-256s, ML-KEM-1024, HQC-5, SHA3-512, SHAKE256, RandomX, proof of work,
 UTXO, peer-to-peer electronic cash, free and open source (MIT), blockchain, cryptocurrency.
@@ -34,7 +37,9 @@ UTXO, peer-to-peer electronic cash, free and open source (MIT), blockchain, cryp
 Experimental; not yet audited; no public network launched yet.
 
 ## Verification (measured)
-- 1,321 tests passed (Release + ASan/UBSan), 0 failed
+- 1,714 tests passed (Release + ASan/UBSan), 0 failed
 - 28 CBMC formal proofs (VERIFICATION SUCCESSFUL): monetary arithmetic + critical rules
-- 24 h non-stop libFuzzer campaign: 24 workers, 14,586,873,440 executions, 0 crash, 0 artifact, 24/24 tasks finished
+- 72 h non-stop libFuzzer campaign (Fuzzing-2): 25 workers, 46,754,432,987 executions, 0 crash, 0 artifact, 0 OOM, 25/25 tasks finished
+- 24 h non-stop libFuzzer campaign (Fuzzing-1): 24 workers, 14,586,873,440 executions, 0 crash, 0 artifact, 24/24 tasks finished
+- Total fuzzing: 61,341,306,427 executions, 0 crash, 0 artifact
 - Static analysis: cppcheck + clang-tidy clean; zero-ECC guard script
