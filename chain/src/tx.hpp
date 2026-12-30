@@ -54,6 +54,12 @@ Bytes sign_input(const HybridSigningKey& key, const Transaction& tx, size_t inpu
 // Also requires address_from_public_key(witness.pk) == prevout_address.
 bool verify_input(const Transaction& tx, size_t input_index, const Bytes& prevout_address);
 
+// Same, with a bounded process-wide success cache keyed by
+// (wtxid, input_index, prevout_address) so a transaction verified in the
+// mempool is not verified again inside its block.
+bool verify_input_cached(const Transaction& tx, size_t input_index,
+                         const Bytes& prevout_address, const Bytes* wtxid_hint = nullptr);
+
 // Structural rules (no UTXO lookup): version, inputs/outputs, witness sizes,
 // coinbase shape, address sizes, value ranges, output sum.
 bool validate_tx_structure(const Transaction& tx);

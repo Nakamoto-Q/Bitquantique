@@ -19,6 +19,13 @@ struct HybridSigningKey {
     Bytes pk;     // ML-DSA-87 pk || SLH-DSA-SHAKE-256s pk
     Bytes ml_sk;  // ML-DSA-87 private key (raw)
     Bytes slh_sk; // SLH-DSA-SHAKE-256s private key (raw)
+
+    HybridSigningKey() = default;
+    HybridSigningKey(const HybridSigningKey&) = delete;
+    HybridSigningKey& operator=(const HybridSigningKey&) = delete;
+    HybridSigningKey(HybridSigningKey&& other) noexcept;
+    HybridSigningKey& operator=(HybridSigningKey&& other) noexcept;
+    ~HybridSigningKey();
 };
 
 HybridSigningKey hybrid_keygen();

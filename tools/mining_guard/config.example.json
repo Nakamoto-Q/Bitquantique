@@ -1,0 +1,27 @@
+{
+  "mode": "simulation",
+  "cost_per_bqt": 0.05,
+  "min_margin_pct": 10.0,
+  "min_price": 0.0,
+  "hysteresis_pct": 5.0,
+  "cooldown_seconds": 300.0,
+  "poll_seconds": 60.0,
+  "kill_switch_file": "",
+  "decision_file": "",
+  "manual": {
+    "price_file": ""
+  },
+  "simulation": {
+    "start_price": 0.06,
+    "step_pct": 2.0,
+    "drift_pct": 0.0,
+    "seed": 1
+  },
+  "feed": {
+    "url": "",
+    "json_path": "price",
+    "timeout_seconds": 5.0,
+    "allowed_hosts": [],
+    "allow_http": false
+  }
+}

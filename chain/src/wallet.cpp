@@ -1,5 +1,6 @@
 #include "wallet.hpp"
 
+#include <openssl/crypto.h>
 #include <sys/stat.h>
 
 #include <algorithm>
@@ -7,6 +8,7 @@
 #include <fstream>
 #include <map>
 #include <set>
+#include <string_view>
 #include <utility>
 
 #include "keyfile.hpp"
@@ -14,6 +16,7 @@
 #include "monetary.hpp"
 #include "pqc/address.hpp"
 #include "pqc/hash.hpp"
+#include "rules.hpp"
 
 namespace nq {
 
@@ -23,29 +26,141 @@ void set_error(std::string* error, const std::string& msg) {
 
 constexpr const char* kWalletAad = "Nakamoto-Q wallet v1";
 
-bool load_plain_wallet(const std::string& text, Wallet& out, std::string* error) {
-    std::map<std::string, std::string> kv;
-    keyfile::parse_kv(text, kv);
-    auto get = [&](const char* key, std::string& v) -> bool {
-        auto it = kv.find(key);
-        if (it == kv.end() || it->second.empty()) {
-            set_error(error, std::string("missing ") + key);
-            return false;
-        }
-        v = it->second;
-        return true;
+namespace {
+
+struct WipeString {
+    std::string s;
+    ~WipeString() {
+        if (!s.empty()) OPENSSL_cleanse(s.data(), s.size());
+    }
+};
+
+void replace_wiped(Bytes& target, Bytes&& value) {
+    if (!target.empty()) OPENSSL_cleanse(target.data(), target.size());
+    target = std::move(value);
+}
+
+void append_hex(std::string& out, const Bytes& b) {
+    static const char kHex[] = "0123456789abcdef";
+    const size_t old = out.size();
+    out.resize(old + b.size() * 2);
+    for (size_t i = 0; i < b.size(); ++i) {
+        out[old + 2 * i] = kHex[b[i] >> 4];
+        out[old + 2 * i + 1] = kHex[b[i] & 0x0f];
+    }
+}
+
+std::string_view trim_view(std::string_view v) {
+    auto is_ws = [](char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\r';
     };
-    std::string pk_hex, ml_hex, slh_hex;
-    if (!get("public_key", pk_hex) || !get("ml_dsa_sk", ml_hex) || !get("slh_dsa_sk", slh_hex)) {
+    size_t begin = 0;
+    size_t end = v.size();
+    while (begin < end && is_ws(v[begin])) ++begin;
+    while (end > begin && is_ws(v[end - 1])) --end;
+    return v.substr(begin, end - begin);
+}
+
+}  // namespace
+
+bool load_plain_wallet(const std::string& text, Wallet& out, std::string* error) {
+    Bytes pk, ml, slh, addr;
+    struct WipeBytes {
+        Bytes& b;
+        ~WipeBytes() {
+            if (!b.empty()) OPENSSL_cleanse(b.data(), b.size());
+        }
+    };
+    WipeBytes ml_guard{ml};
+    WipeBytes slh_guard{slh};
+    bool have_pk = false, have_ml = false, have_slh = false, have_addr = false;
+    uint32_t index_value = 0;
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t end = text.find('\n', pos);
+        if (end == std::string::npos) end = text.size();
+        std::string_view line(text.data() + pos, end - pos);
+        pos = end + 1;
+        const std::string_view trimmed = trim_view(line);
+        if (trimmed.empty() || trimmed[0] == '#') continue;
+        const size_t eq = trimmed.find('=');
+        if (eq == std::string_view::npos) continue;
+        const std::string_view key = trim_view(trimmed.substr(0, eq));
+        const std::string_view val = trim_view(trimmed.substr(eq + 1));
+        if (key == "public_key") {
+            have_pk = false;
+            if (!val.empty()) {
+                WipeString tmp;
+                tmp.s.assign(val.data(), val.size());
+                try {
+                    replace_wiped(pk, from_hex(tmp.s));
+                } catch (const std::exception&) {
+                    set_error(error, "invalid hex in wallet");
+                    return false;
+                }
+                have_pk = true;
+            }
+        } else if (key == "ml_dsa_sk") {
+            have_ml = false;
+            if (!val.empty()) {
+                WipeString tmp;
+                tmp.s.assign(val.data(), val.size());
+                try {
+                    replace_wiped(ml, from_hex(tmp.s));
+                } catch (const std::exception&) {
+                    set_error(error, "invalid hex in wallet");
+                    return false;
+                }
+                have_ml = true;
+            }
+        } else if (key == "slh_dsa_sk") {
+            have_slh = false;
+            if (!val.empty()) {
+                WipeString tmp;
+                tmp.s.assign(val.data(), val.size());
+                try {
+                    replace_wiped(slh, from_hex(tmp.s));
+                } catch (const std::exception&) {
+                    set_error(error, "invalid hex in wallet");
+                    return false;
+                }
+                have_slh = true;
+            }
+        } else if (key == "address") {
+            have_addr = false;
+            if (!val.empty()) {
+                WipeString tmp;
+                tmp.s.assign(val.data(), val.size());
+                try {
+                    replace_wiped(addr, from_hex(tmp.s));
+                } catch (const std::exception&) {
+                    set_error(error, "invalid address");
+                    return false;
+                }
+                have_addr = true;
+            }
+        } else if (key == "index") {
+            if (!val.empty()) {
+                WipeString tmp;
+                tmp.s.assign(val.data(), val.size());
+                try {
+                    index_value = static_cast<uint32_t>(std::stoul(tmp.s));
+                } catch (const std::exception&) {
+                    index_value = 0;
+                }
+            }
+        }
+    }
+    if (!have_pk) {
+        set_error(error, "missing public_key");
         return false;
     }
-    Bytes pk, ml, slh;
-    try {
-        pk = from_hex(pk_hex);
-        ml = from_hex(ml_hex);
-        slh = from_hex(slh_hex);
-    } catch (const std::exception&) {
-        set_error(error, "invalid hex in wallet");
+    if (!have_ml) {
+        set_error(error, "missing ml_dsa_sk");
+        return false;
+    }
+    if (!have_slh) {
+        set_error(error, "missing slh_dsa_sk");
         return false;
     }
     if (pk.size() != kHybridPublicKeySize || ml.size() != kMlDsaSecretKeySize ||
@@ -53,40 +168,23 @@ bool load_plain_wallet(const std::string& text, Wallet& out, std::string* error)
         set_error(error, "bad key sizes");
         return false;
     }
-    Bytes addr;
+    Bytes computed;
     try {
-        addr = address_from_public_key(pk);
+        computed = address_from_public_key(pk);
     } catch (const std::exception&) {
         set_error(error, "bad public key");
         return false;
     }
-    auto ait = kv.find("address");
-    if (ait != kv.end() && !ait->second.empty()) {
-        Bytes given;
-        try {
-            given = from_hex(ait->second);
-        } catch (const std::exception&) {
-            set_error(error, "invalid address");
-            return false;
-        }
-        if (given != addr) {
-            set_error(error, "address does not match public key");
-            return false;
-        }
+    if (have_addr && addr != computed) {
+        set_error(error, "address does not match public key");
+        return false;
     }
     Wallet w;
-    w.address = addr;
+    w.address = std::move(computed);
     w.key.pk = std::move(pk);
     w.key.ml_sk = std::move(ml);
     w.key.slh_sk = std::move(slh);
-    auto iit = kv.find("index");
-    if (iit != kv.end() && !iit->second.empty()) {
-        try {
-            w.index = static_cast<uint32_t>(std::stoul(iit->second));
-        } catch (const std::exception&) {
-            w.index = 0;
-        }
-    }
+    w.index = index_value;
     out = std::move(w);
     return true;
 }
@@ -140,7 +238,7 @@ bool load_encrypted_wallet(const std::string& envelope_json, const std::string& 
     keyfile::SecretBytes plain;
     const Bytes aad_bytes(aad.begin(), aad.end());
     if (!keyfile::aes256gcm_decrypt(key.b, nonce, aad_bytes, ct, plain.b, error)) return false;
-    keyfile::SecretString text(std::string(reinterpret_cast<const char*>(plain.b.data()), plain.b.size()));
+    keyfile::SecretString text(reinterpret_cast<const char*>(plain.b.data()), plain.b.size());
     Wallet w;
     if (!load_plain_wallet(text.s, w, error)) return false;
     Bytes env_addr;
@@ -188,13 +286,18 @@ bool create_encrypted_wallet(const std::string& passphrase, Wallet& out,
         return false;
     }
     w.index = 0;
-    std::string plain = "NAKAMOTO-Q WALLET v1\n";
-    plain += "index=0\n";
-    plain += "address=" + to_hex(w.address) + "\n";
-    plain += "public_key=" + to_hex(w.key.pk) + "\n";
-    plain += "ml_dsa_sk=" + to_hex(w.key.ml_sk) + "\n";
-    plain += "slh_dsa_sk=" + to_hex(w.key.slh_sk) + "\n";
-    keyfile::SecretString plain_guard(plain);
+    keyfile::SecretString plain_guard;
+    plain_guard.s.reserve(20000);
+    plain_guard.s.append("NAKAMOTO-Q WALLET v1\n");
+    plain_guard.s.append("index=0\naddress=");
+    append_hex(plain_guard.s, w.address);
+    plain_guard.s.append("\npublic_key=");
+    append_hex(plain_guard.s, w.key.pk);
+    plain_guard.s.append("\nml_dsa_sk=");
+    append_hex(plain_guard.s, w.key.ml_sk);
+    plain_guard.s.append("\nslh_dsa_sk=");
+    append_hex(plain_guard.s, w.key.slh_sk);
+    plain_guard.s.append("\n");
     Bytes salt, nonce;
     if (!keyfile::random_bytes(16, salt) || !keyfile::random_bytes(12, nonce)) {
         set_error(error, "random generation failed");
@@ -206,9 +309,12 @@ bool create_encrypted_wallet(const std::string& passphrase, Wallet& out,
     }
     const std::string aad_str(kWalletAad);
     const Bytes aad(aad_str.begin(), aad_str.end());
-    const Bytes plain_bytes(plain_guard.s.begin(), plain_guard.s.end());
     keyfile::SecretBytes ct;
-    if (!keyfile::aes256gcm_encrypt(key.b, nonce, aad, plain_bytes, ct.b, error)) return false;
+    if (!keyfile::aes256gcm_encrypt_raw(key.b, nonce, aad,
+                                        reinterpret_cast<const uint8_t*>(plain_guard.s.data()),
+                                        plain_guard.s.size(), ct.b, error)) {
+        return false;
+    }
     std::string json = "{\n";
     json += "  \"format\": \"NQ-WALLET-ENC-v1\",\n";
     json += "  \"wallet\": 0,\n";
@@ -297,34 +403,17 @@ size_t tx_size_for(size_t inputs, size_t outputs) {
     return 16 + inputs * kPerInput + outputs * kPerOutput;
 }
 
-bool build_transaction(const Wallet& wallet, const std::vector<UtxoInput>& available,
-                       const Bytes& recipient, int64_t amount, uint64_t fee_rate_per_kb,
-                       uint64_t tip_height, const Bytes& change_address, TxPlan& out,
-                       std::string* error) {
-    if (!money_range(amount) || amount <= 0) {
-        set_error(error, "invalid amount");
-        return false;
-    }
-    if (!is_valid_address(recipient)) {
-        set_error(error, "invalid recipient address");
-        return false;
-    }
-    if (fee_rate_per_kb < kMinRelayFeePerKb) {
-        set_error(error, "fee rate below minimum relay");
-        return false;
-    }
-    const Bytes change = change_address.empty() ? wallet.address : change_address;
-    if (!is_valid_address(change)) {
-        set_error(error, "invalid change address");
-        return false;
-    }
+namespace {
+
+bool collect_spendable_candidates(const Wallet& wallet, const std::vector<UtxoInput>& available,
+                                  uint64_t tip_height, std::vector<UtxoInput>& candidates,
+                                  std::string* error) {
     if (wallet.address.size() != kAddressSize) {
         set_error(error, "invalid wallet address");
         return false;
     }
-
     std::set<OutPoint> seen;
-    std::vector<UtxoInput> candidates;
+    candidates.clear();
     candidates.reserve(available.size());
     for (const auto& u : available) {
         if (u.outpoint.txid.size() != kTxidSize) {
@@ -345,7 +434,7 @@ bool build_transaction(const Wallet& wallet, const std::vector<UtxoInput>& avail
         }
         if (u.coinbase &&
             tip_height < u.height + static_cast<uint64_t>(kCoinbaseMaturity)) {
-            continue;  // immature coinbase excluded
+            continue;
         }
         candidates.push_back(u);
     }
@@ -354,13 +443,121 @@ bool build_transaction(const Wallet& wallet, const std::vector<UtxoInput>& avail
         if (a.outpoint.txid != b.outpoint.txid) return a.outpoint.txid < b.outpoint.txid;
         return a.outpoint.vout < b.outpoint.vout;
     });
+    return true;
+}
+
+bool finalize_built_tx(const Wallet& wallet, const std::vector<UtxoInput>& chosen,
+                       const Transaction& tx, __int128 sum_in, int64_t fee, int64_t change,
+                       TxPlan& out, std::string* error) {
+    if (!validate_tx_structure(tx)) {
+        set_error(error, "built transaction invalid structure");
+        return false;
+    }
+    const size_t actual = serialize_tx_full(tx).size();
+    if (actual != tx_size_for(chosen.size(), tx.outputs.size())) {
+        set_error(error, "size mismatch");
+        return false;
+    }
+    if (actual > kMaxMempoolTxBytes) {
+        set_error(error, "transaction too large");
+        return false;
+    }
+    for (size_t i = 0; i < tx.inputs.size(); ++i) {
+        if (!verify_input(tx, i, wallet.address)) {
+            set_error(error, "built transaction signature invalid");
+            return false;
+        }
+    }
+    __int128 out_sum = 0;
+    for (const auto& o : tx.outputs) out_sum += o.value;
+    if (sum_in - out_sum != static_cast<__int128>(fee)) {
+        set_error(error, "fee mismatch");
+        return false;
+    }
+    out = TxPlan{};
+    out.tx = tx;
+    out.fee = fee;
+    out.change = change;
+    out.size = actual;
+    out.spent = chosen;
+    return true;
+}
+
+}  // namespace
+
+bool build_transaction(const Wallet& wallet, const std::vector<UtxoInput>& available,
+                       const Bytes& recipient, int64_t amount, uint64_t fee_rate_per_kb,
+                       uint64_t tip_height, const Bytes& change_address, TxPlan& out,
+                       std::string* error) {
+    if (!money_range(amount) || amount <= 0) {
+        set_error(error, "invalid amount");
+        return false;
+    }
+    if (!is_valid_address(recipient)) {
+        set_error(error, "invalid recipient address");
+        return false;
+    }
+    Payment payment;
+    payment.address = recipient;
+    payment.amount = amount;
+    return build_transaction_batch(wallet, available, {payment}, fee_rate_per_kb, tip_height,
+                                   change_address, out, error);
+}
+
+bool build_transaction_batch(const Wallet& wallet, const std::vector<UtxoInput>& available,
+                             const std::vector<Payment>& payments, uint64_t fee_rate_per_kb,
+                             uint64_t tip_height, const Bytes& change_address, TxPlan& out,
+                             std::string* error) {
+    if (fee_rate_per_kb < kMinRelayFeePerKb) {
+        set_error(error, "fee rate below minimum relay");
+        return false;
+    }
+    const Bytes change = change_address.empty() ? wallet.address : change_address;
+    if (!is_valid_address(change)) {
+        set_error(error, "invalid change address");
+        return false;
+    }
+    if (payments.empty()) {
+        set_error(error, "no payments");
+        return false;
+    }
+    if (payments.size() > 100000) {
+        set_error(error, "too many outputs");
+        return false;
+    }
+    __int128 total = 0;
+    for (const auto& p : payments) {
+        if (!money_range(p.amount) || p.amount <= 0) {
+            set_error(error, "invalid amount");
+            return false;
+        }
+        if (!is_valid_address(p.address)) {
+            set_error(error, "invalid recipient address");
+            return false;
+        }
+        total += p.amount;
+        if (total > kMaxMoney) {
+            set_error(error, "output sum exceeds max money");
+            return false;
+        }
+    }
+    const size_t base_outputs = payments.size();
+    if (tx_size_for(1, base_outputs + 1) > kMaxMempoolTxBytes) {
+        set_error(error, "transaction too large");
+        return false;
+    }
+
+    std::vector<UtxoInput> candidates;
+    if (!collect_spendable_candidates(wallet, available, tip_height, candidates, error)) {
+        return false;
+    }
 
     std::vector<UtxoInput> chosen;
     __int128 sum = 0;
     bool found = false;
     int64_t fee = 0;
     int64_t change_amount = 0;
-    size_t out_count = 1;
+    bool include_change = false;
     for (const auto& u : candidates) {
         chosen.push_back(u);
         sum += u.value;
@@ -369,22 +566,24 @@ bool build_transaction(const Wallet& wallet, const std::vector<UtxoInput>& avail
             return false;
         }
         const size_t n = chosen.size();
-        const size_t size1 = tx_size_for(n, 1);
-        const __int128 fee1 =
-            (static_cast<__int128>(size1) * fee_rate_per_kb + 999) / 1000;
-        if (sum < static_cast<__int128>(amount) + fee1) continue;
-        const size_t size2 = tx_size_for(n, 2);
-        const __int128 fee2 =
-            (static_cast<__int128>(size2) * fee_rate_per_kb + 999) / 1000;
-        const __int128 ch = sum - amount - fee2;
+        if (tx_size_for(n, base_outputs + 1) > kMaxMempoolTxBytes) {
+            set_error(error, "transaction too large");
+            return false;
+        }
+        const size_t size1 = tx_size_for(n, base_outputs);
+        const __int128 fee1 = (static_cast<__int128>(size1) * fee_rate_per_kb + 999) / 1000;
+        if (sum < total + fee1) continue;
+        const size_t size2 = tx_size_for(n, base_outputs + 1);
+        const __int128 fee2 = (static_cast<__int128>(size2) * fee_rate_per_kb + 999) / 1000;
+        const __int128 ch = sum - total - fee2;
         if (ch >= kDust) {
             fee = static_cast<int64_t>(fee2);
             change_amount = static_cast<int64_t>(ch);
-            out_count = 2;
+            include_change = true;
         } else {
-            fee = static_cast<int64_t>(sum - amount);
+            fee = static_cast<int64_t>(sum - total);
             change_amount = 0;
-            out_count = 1;
+            include_change = false;
         }
         found = true;
         break;
@@ -405,11 +604,13 @@ bool build_transaction(const Wallet& wallet, const std::vector<UtxoInput>& avail
         in.public_key = wallet.key.pk;
         tx.inputs.push_back(in);
     }
-    TxOut pay;
-    pay.value = amount;
-    pay.address = recipient;
-    tx.outputs.push_back(pay);
-    if (out_count == 2) {
+    for (const auto& p : payments) {
+        TxOut out_pay;
+        out_pay.value = p.amount;
+        out_pay.address = p.address;
+        tx.outputs.push_back(out_pay);
+    }
+    if (include_change) {
         TxOut ch;
         ch.value = change_amount;
         ch.address = change;
@@ -418,34 +619,75 @@ bool build_transaction(const Wallet& wallet, const std::vector<UtxoInput>& avail
     for (size_t i = 0; i < tx.inputs.size(); ++i) {
         tx.inputs[i].signature = sign_input(wallet.key, tx, i);
     }
-    if (!validate_tx_structure(tx)) {
-        set_error(error, "built transaction invalid structure");
+    return finalize_built_tx(wallet, chosen, tx, sum, fee, change_amount, out, error);
+}
+
+bool build_sweep_transaction(const Wallet& wallet, const std::vector<UtxoInput>& available,
+                             const Bytes& destination, uint64_t fee_rate_per_kb,
+                             uint64_t tip_height, TxPlan& out, std::string* error) {
+    if (fee_rate_per_kb < kMinRelayFeePerKb) {
+        set_error(error, "fee rate below minimum relay");
         return false;
     }
-    const size_t actual = serialize_tx_full(tx).size();
-    if (actual != tx_size_for(chosen.size(), out_count)) {
-        set_error(error, "size mismatch");
+    const Bytes dest = destination.empty() ? wallet.address : destination;
+    if (!is_valid_address(dest)) {
+        set_error(error, "invalid destination address");
         return false;
     }
-    for (size_t i = 0; i < tx.inputs.size(); ++i) {
-        if (!verify_input(tx, i, wallet.address)) {
-            set_error(error, "built transaction signature invalid");
+    std::vector<UtxoInput> candidates;
+    if (!collect_spendable_candidates(wallet, available, tip_height, candidates, error)) {
+        return false;
+    }
+    if (candidates.empty()) {
+        set_error(error, "insufficient funds");
+        return false;
+    }
+    const size_t size = tx_size_for(candidates.size(), 1);
+    if (size > kMaxMempoolTxBytes) {
+        set_error(error, "transaction too large");
+        return false;
+    }
+    const __int128 fee128 = (static_cast<__int128>(size) * fee_rate_per_kb + 999) / 1000;
+    if (fee128 > kMaxMoney) {
+        set_error(error, "fee overflow");
+        return false;
+    }
+    int64_t sum_in = 0;
+    for (const auto& u : candidates) {
+        if (!add_money_checked(sum_in, u.value, sum_in)) {
+            set_error(error, "input sum exceeds max money");
             return false;
         }
     }
-    __int128 out_sum = 0;
-    for (const auto& o : tx.outputs) out_sum += o.value;
-    if (sum - out_sum != static_cast<__int128>(fee)) {
-        set_error(error, "fee mismatch");
+    if (static_cast<__int128>(sum_in) <= fee128) {
+        set_error(error, "insufficient funds");
         return false;
     }
-    out = TxPlan{};
-    out.tx = std::move(tx);
-    out.fee = fee;
-    out.change = change_amount;
-    out.size = actual;
-    out.spent = std::move(chosen);
-    return true;
+    const __int128 remaining = static_cast<__int128>(sum_in) - fee128;
+    if (remaining < kDust) {
+        set_error(error, "sweep output below dust");
+        return false;
+    }
+    Transaction tx;
+    tx.version = 1;
+    tx.locktime = 0;
+    for (const auto& u : candidates) {
+        TxIn in;
+        in.prev_txid = u.outpoint.txid;
+        in.prev_vout = u.outpoint.vout;
+        in.sequence = 0xffffffffu;
+        in.public_key = wallet.key.pk;
+        tx.inputs.push_back(in);
+    }
+    TxOut sweep_out;
+    sweep_out.value = static_cast<int64_t>(remaining);
+    sweep_out.address = dest;
+    tx.outputs.push_back(sweep_out);
+    for (size_t i = 0; i < tx.inputs.size(); ++i) {
+        tx.inputs[i].signature = sign_input(wallet.key, tx, i);
+    }
+    return finalize_built_tx(wallet, candidates, tx, sum_in, static_cast<int64_t>(fee128), 0,
+                             out, error);
 }
 
 }  // namespace nq

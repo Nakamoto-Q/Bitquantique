@@ -88,7 +88,7 @@ FrameReader::Status FrameReader::check_header(std::string* error) {
         set_error(error, "bad message magic");
         return Status::Error;
     }
-    if (type < 1 || type > 12) {
+    if (type < 1 || type > 17) {
         failed_ = true;
         set_error(error, "unknown message type");
         return Status::Error;

@@ -28,7 +28,15 @@ enum class MsgType : uint32_t {
     GetBlocks = 10,
     GetHeaders = 11,
     Headers = 12,
+    SendCmpct = 13,
+    GetCompactBlock = 14,
+    CompactBlock = 15,
+    GetBlockTxn = 16,
+    BlockTxn = 17,
 };
+
+inline constexpr size_t kCompactShortIdSize = 6;
+inline constexpr size_t kMaxCompactCoinbaseBytes = 4096;
 
 enum class InvType : uint8_t { Tx = 1, Block = 2 };
 
@@ -60,6 +68,31 @@ struct HeadersMsg {
     std::vector<BlockHeader> headers;
 };
 
+struct SendCmpctMsg {
+    uint32_t version = 1;
+    bool enabled = true;
+};
+
+struct CompactBlockRequest {
+    Bytes block_hash;
+};
+
+struct CompactBlockMsg {
+    BlockHeader header;
+    Transaction coinbase;
+    std::vector<Bytes> short_ids;  // one per non-coinbase tx, in block order
+};
+
+struct GetBlockTxnMsg {
+    Bytes block_hash;
+    std::vector<uint32_t> indexes;  // tx positions in the block (>= 1)
+};
+
+struct BlockTxnMsg {
+    Bytes block_hash;
+    std::vector<std::pair<uint32_t, Transaction>> txs;
+};
+
 struct P2PParams {
     std::string network = "Bitquantique-regtest";
     uint32_t protocol_version = 1;
@@ -71,6 +104,21 @@ struct P2PParams {
     size_t max_blocks_per_getblocks = 500;
     size_t max_blocks_in_flight = 16;
     size_t max_pending_headers = 10000;
+    size_t max_compact_txs = 100000;
+    size_t max_blocktxn_indexes = 10000;
+    size_t max_pending_compact = 16;
+    size_t max_compact_coinbase_bytes = kMaxCompactCoinbaseBytes;
+    size_t max_pending_compact_bytes = 8ULL * 1024ULL * 1024ULL;
+    size_t max_requested_tx = 4096;
+    size_t max_requested_tx_per_peer = 1024;
+    size_t max_requested_blocks = 256;
+    size_t max_requested_blocks_per_peer = 64;
+    size_t max_compact_requests = 64;
+    size_t max_compact_requests_per_peer = 16;
+    size_t max_inv_process_items = 1000;
+    size_t max_outbox_messages = 1024;
+    size_t max_outbox_bytes = 64ULL * 1024ULL * 1024ULL;
+    uint64_t request_timeout_ms = 60000;
     uint64_t ban_score = 100;
     uint64_t malformed_score = 100;
     uint64_t invalid_block_score = 100;
@@ -83,6 +131,8 @@ struct PeerInfo {
     bool handshake_done = false;
     bool banned = false;
     bool verack_sent = false;
+    bool compact_enabled = false;
+    bool cmpct_sent = false;
     uint64_t misbehavior = 0;
 };
 
@@ -104,6 +154,22 @@ bool decode_locator(const Bytes& payload, size_t max_locator_hashes, LocatorMsg&
 Bytes encode_headers(const HeadersMsg& msg);
 bool decode_headers(const Bytes& payload, size_t max_headers, HeadersMsg& out,
                     std::string* error = nullptr);
+Bytes encode_sendcmpct(const SendCmpctMsg& msg);
+bool decode_sendcmpct(const Bytes& payload, SendCmpctMsg& out,
+                      std::string* error = nullptr);
+Bytes encode_compact_block_request(const CompactBlockRequest& msg);
+bool decode_compact_block_request(const Bytes& payload, CompactBlockRequest& out,
+                                  std::string* error = nullptr);
+Bytes encode_compact_block(const CompactBlockMsg& msg);
+bool decode_compact_block(const Bytes& payload, size_t max_txs, CompactBlockMsg& out,
+                          std::string* error = nullptr,
+                          size_t max_coinbase_bytes = kMaxCompactCoinbaseBytes);
+Bytes encode_get_block_txn(const GetBlockTxnMsg& msg);
+bool decode_get_block_txn(const Bytes& payload, size_t max_indexes, GetBlockTxnMsg& out,
+                          std::string* error = nullptr);
+Bytes encode_block_txn(const BlockTxnMsg& msg);
+bool decode_block_txn(const Bytes& payload, size_t max_txs, BlockTxnMsg& out,
+                      std::string* error = nullptr);
 
 // Local regtest P2P node: handshake (Version/VerAck), Inv/GetData for tx and
 // blocks, Tx/Block relay, Checkpoint gossip, Ping/Pong, misbehavior scoring
@@ -144,7 +210,14 @@ class P2PNode {
     void request_sync(uint64_t peer_id);
     size_t pending_headers() const { return headers_.size(); }
     size_t queued_header_blocks() const { return header_queue_.size(); }
-    size_t requested_block_count() const { return requested_blocks_.size(); }
+    size_t requested_block_count() const {
+        return requested_blocks_.size() + sync_blocks_.size();
+    }
+    size_t requested_tx_count() const { return requested_tx_.size(); }
+    size_t compact_request_count() const { return compact_requests_.size(); }
+    size_t pending_compact_count() const { return pending_compact_.size(); }
+    size_t pending_compact_bytes() const;
+    uint64_t compact_blocks_accepted() const { return compact_accepted_; }
 
   private:
     struct HeaderSyncItem {
@@ -153,7 +226,27 @@ class P2PNode {
         uint64_t preferred_peer = 0;
     };
 
-    void queue(uint64_t peer_id, const Bytes& raw);
+    struct RequestRecord {
+        uint64_t peer_id = 0;
+        uint64_t issued_ms = 0;
+        bool sync = false;
+    };
+
+    struct PendingCompact {
+        BlockHeader header;
+        Bytes block_hash;
+        uint64_t peer_id = 0;
+        std::vector<Transaction> txs;
+        std::vector<bool> have;
+        std::vector<Bytes> short_ids;
+        uint64_t attempts = 0;
+        uint64_t created_ms = 0;
+        uint64_t last_ms = 0;
+        size_t mem_bytes = 0;
+    };
+
+    bool can_queue(uint64_t peer_id, size_t raw_size) const;
+    bool queue(uint64_t peer_id, const Bytes& raw);
     void broadcast(const Bytes& raw, uint64_t exclude_peer);
     void penalize(uint64_t peer_id, uint64_t score);
     void send_getheaders(uint64_t peer_id);
@@ -164,6 +257,19 @@ class P2PNode {
     void request_more_blocks();
     void maybe_request_more_headers();
     void requeue_requests_for_peer(uint64_t peer_id);
+    void purge_stale_requests(uint64_t now);
+    size_t count_peer_requests(const std::map<Bytes, RequestRecord>& requests,
+                               uint64_t peer_id) const;
+    void send_sendcmpct(uint64_t peer_id);
+    bool request_compact_block(uint64_t peer_id, const Bytes& hash, uint64_t now);
+    void handle_get_compact_block(uint64_t peer_id, const CompactBlockRequest& req);
+    void handle_compact_block(uint64_t peer_id, const CompactBlockMsg& msg);
+    void handle_get_block_txn(uint64_t peer_id, const GetBlockTxnMsg& req);
+    void handle_block_txn(uint64_t peer_id, const BlockTxnMsg& msg);
+    void request_missing_txns(uint64_t peer_id, const Bytes& hash, PendingCompact& pc,
+                              const std::vector<uint32_t>& missing);
+    void finalize_compact_block(uint64_t peer_id, PendingCompact& pc);
+    bool process_received_block(uint64_t peer_id, const Block& block);
 
     ChainState chain_;
     Mempool mempool_;
@@ -171,16 +277,20 @@ class P2PNode {
     uint64_t nonce_ = 0;
     std::map<uint64_t, PeerInfo> peers_;
     std::vector<std::pair<uint64_t, Bytes>> outbox_;
+    size_t outbox_bytes_ = 0;
     std::set<Bytes> announced_tx_;
     std::set<Bytes> announced_blocks_;
-    std::set<Bytes> requested_tx_;
-    std::set<Bytes> requested_blocks_;
-    std::map<Bytes, uint64_t> requested_block_owner_;
+    std::map<Bytes, RequestRecord> requested_tx_;
+    std::map<Bytes, RequestRecord> requested_blocks_;
+    std::map<Bytes, RequestRecord> sync_blocks_;
     std::map<Bytes, BlockHeader> headers_;
     std::deque<HeaderSyncItem> header_queue_;
     uint64_t last_sync_peer_ = 0;
     bool want_more_headers_ = false;
     std::set<Bytes> announced_cp_;
+    std::map<Bytes, RequestRecord> compact_requests_;
+    std::map<Bytes, PendingCompact> pending_compact_;
+    uint64_t compact_accepted_ = 0;
     bool dirty_ = false;
 };
 

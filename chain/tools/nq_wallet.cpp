@@ -33,6 +33,14 @@ void usage() {
               << "  nq_wallet create-tx --wallet <wallet.key.enc> --to <addr> --amount <base units>\n"
               << "      [--fee-rate <units per 1000 bytes>] [--tip-height <h>] [--change <addr>]\n"
               << "      --utxo <txid:vout:value:height:coinbase> [--utxo ...]\n"
+              << "  nq_wallet create-tx --wallet <wallet.key.enc> --pay <addr>:<base units> [--pay ...]\n"
+              << "      [--fee-rate <units per 1000 bytes>] [--tip-height <h>] [--change <addr>]\n"
+              << "      --utxo <txid:vout:value:height:coinbase> [--utxo ...]\n"
+              << "  nq_wallet create-tx --wallet <wallet.key.enc> --sweep [--to <addr>]\n"
+              << "      [--fee-rate <units per 1000 bytes>] [--tip-height <h>]\n"
+              << "      --utxo <txid:vout:value:height:coinbase> [--utxo ...]\n"
+              << "      (--sweep consolidates every eligible --utxo into one output;\n"
+              << "       default destination is the wallet address)\n"
               << "Passphrase: environment variable NQ_PASSPHRASE (never on the command line).\n"
               << "create refuses to overwrite an existing file.\n";
 }
@@ -132,6 +140,7 @@ bool parse_public_keys_json(const std::string& json,
 
 int main(int argc, char** argv) {
     try {
+        (void)keyfile::disable_core_dumps();
         if (argc < 2) {
             usage();
             return 2;
@@ -143,6 +152,12 @@ int main(int argc, char** argv) {
         uint64_t fee_rate = kMinRelayFeePerKb;
         uint64_t tip_height = 0;
         bool hex_out = false;
+        bool sweep = false;
+        struct RawPay {
+            std::string address;
+            uint64_t amount = 0;
+        };
+        std::vector<RawPay> raw_pays;
         std::vector<UtxoInput> utxos;
         for (int i = 2; i < argc; ++i) {
             const std::string a = argv[i];
@@ -172,6 +187,20 @@ int main(int argc, char** argv) {
                 change = need("--change");
             } else if (a == "--amount") {
                 if (!parse_u64(need("--amount"), amount)) throw std::runtime_error("bad --amount");
+            } else if (a == "--pay") {
+                const std::string spec = need("--pay");
+                const size_t pos = spec.rfind(':');
+                if (pos == std::string::npos || pos == 0 || pos + 1 >= spec.size()) {
+                    throw std::runtime_error("bad --pay (expected addr:amount)");
+                }
+                RawPay rp;
+                rp.address = spec.substr(0, pos);
+                if (!parse_u64(spec.substr(pos + 1), rp.amount)) {
+                    throw std::runtime_error("bad --pay amount");
+                }
+                raw_pays.push_back(std::move(rp));
+            } else if (a == "--sweep") {
+                sweep = true;
             } else if (a == "--fee-rate") {
                 if (!parse_u64(need("--fee-rate"), fee_rate)) {
                     throw std::runtime_error("bad --fee-rate");
@@ -457,26 +486,75 @@ int main(int argc, char** argv) {
             return 0;
         }
         if (cmd == "create-tx") {
-            Bytes recipient;
-            if (!decode_address(to, recipient)) {
-                std::cerr << "error: invalid recipient address\n";
-                return 1;
-            }
-            Bytes change_addr;
-            if (!change.empty() && !decode_address(change, change_addr)) {
-                std::cerr << "error: invalid change address\n";
-                return 1;
-            }
-            if (amount > static_cast<uint64_t>(kMaxMoney)) {
-                std::cerr << "error: invalid amount\n";
-                return 1;
-            }
             for (auto& u : utxos) u.address = w.address;
             TxPlan plan;
-            if (!build_transaction(w, utxos, recipient, static_cast<int64_t>(amount), fee_rate,
-                                   tip_height, change_addr, plan, &err)) {
-                std::cerr << "error: " << err << "\n";
-                return 1;
+            if (sweep) {
+                if (!raw_pays.empty()) {
+                    std::cerr << "error: cannot mix --sweep and --pay\n";
+                    return 1;
+                }
+                if (amount != 0) {
+                    std::cerr << "error: --amount is not allowed with --sweep\n";
+                    return 2;
+                }
+                Bytes dest;
+                if (!to.empty() && !decode_address(to, dest)) {
+                    std::cerr << "error: invalid destination address\n";
+                    return 1;
+                }
+                if (!build_sweep_transaction(w, utxos, dest, fee_rate, tip_height, plan, &err)) {
+                    std::cerr << "error: " << err << "\n";
+                    return 1;
+                }
+            } else {
+                Bytes change_addr;
+                if (!change.empty() && !decode_address(change, change_addr)) {
+                    std::cerr << "error: invalid change address\n";
+                    return 1;
+                }
+                if (!raw_pays.empty()) {
+                    if (!to.empty() || amount != 0) {
+                        std::cerr << "error: cannot mix --pay with --to/--amount\n";
+                        return 1;
+                    }
+                    std::vector<Payment> payments;
+                    payments.reserve(raw_pays.size());
+                    for (const auto& rp : raw_pays) {
+                        if (rp.amount > static_cast<uint64_t>(kMaxMoney)) {
+                            std::cerr << "error: invalid amount\n";
+                            return 1;
+                        }
+                        Bytes addr;
+                        if (!decode_address(rp.address, addr)) {
+                            std::cerr << "error: invalid recipient address\n";
+                            return 1;
+                        }
+                        Payment p;
+                        p.address = std::move(addr);
+                        p.amount = static_cast<int64_t>(rp.amount);
+                        payments.push_back(std::move(p));
+                    }
+                    if (!build_transaction_batch(w, utxos, payments, fee_rate, tip_height,
+                                                 change_addr, plan, &err)) {
+                        std::cerr << "error: " << err << "\n";
+                        return 1;
+                    }
+                } else {
+                    Bytes recipient;
+                    if (!decode_address(to, recipient)) {
+                        std::cerr << "error: invalid recipient address\n";
+                        return 1;
+                    }
+                    if (amount > static_cast<uint64_t>(kMaxMoney)) {
+                        std::cerr << "error: invalid amount\n";
+                        return 1;
+                    }
+                    if (!build_transaction(w, utxos, recipient, static_cast<int64_t>(amount),
+                                           fee_rate, tip_height, change_addr, plan, &err)) {
+                        std::cerr << "error: " << err << "\n";
+                        return 1;
+                    }
+                }
             }
             std::cout << "tx=" << to_hex(serialize_tx_full(plan.tx)) << "\n";
             std::cout << "txid=" << to_hex(txid(plan.tx)) << "\n";

@@ -35,6 +35,7 @@
 #include "transport.hpp"
 #include "tx.hpp"
 #include "utxo.hpp"
+#include "verified_cache.hpp"
 #include "wallet.hpp"
 #include "pqc/address.hpp"
 #include "pqc/bytes.hpp"
@@ -1318,6 +1319,67 @@ void test_chainstate_checkpoints(const ChainTestFixture& f) {
     CHECK(cs_reorg.utxo().size() == 4 + 8 + 3);
     CHECK(sum_utxo_set(cs_reorg.utxo()) ==
           static_cast<__int128>(kPremine) + 11 * static_cast<__int128>(block_subsidy(1)));
+
+    // F1 regression: a shorter side branch with strictly more chainwork whose
+    // tip is below a finalized checkpoint must be rejected even if the reorg
+    // depth is permitted. The retarget at height 4 makes the side branch harder
+    // (its timestamps are close to genesis) while the active chain's retarget is
+    // less hard (fixed epoch span), so 6 side blocks outweigh 7 active blocks.
+    // Timestamps are fixed offsets from genesis (not wall clock) so the test is
+    // deterministic over time.
+    {
+        ChainStateParams f1_params;
+        f1_params.checkpoint_interval = 7;
+        f1_params.difficulty_interval = 4;
+        f1_params.max_reorg_depth = 10;
+        const uint64_t t1 = t0 + 502000;
+        const uint64_t t2 = t0 + 503000;
+        const uint64_t t3 = t0 + 504000;
+
+        ChainState cs_f1;
+        CHECK(ChainState::init(f.genesis, f.auth, f.genesis_cp, cs_f1, &err, f1_params));
+        std::vector<Bytes> main_hashes(8);
+        main_hashes[0] = f.genesis.hash;
+        const uint64_t main_ts[8] = {t0, t1, t2, t3, t3 + 1, t3 + 2, t3 + 3, t3 + 4};
+        for (uint64_t h = 1; h <= 7; ++h) {
+            uint32_t bits = 0;
+            CHECK(cs_f1.next_block_bits(main_hashes[h - 1], bits));
+            Block b = make_chain_block(h, main_hashes[h - 1], main_ts[h], bits,
+                                       chain_addr(h, 20), block_subsidy(h));
+            CHECK(cs_f1.accept_block(b, &err));
+            main_hashes[h] = block_hash(b.header);
+        }
+        CHECK(cs_f1.height() == 7);
+        const SignedCheckpoint cp7_f1 =
+            sign_checkpoint_with(f.auth_keys, 7, main_hashes[7]);
+        CHECK(cs_f1.add_checkpoint(cp7_f1, &err));
+        CHECK(cs_f1.last_checkpoint().height == 7);
+
+        Bytes side_prev = f.genesis.hash;
+        uint64_t side_height = 0;
+        for (uint64_t h = 1; h <= 6; ++h) {
+            uint32_t bits = 0;
+            CHECK(cs_f1.next_block_bits(side_prev, bits));
+            Block sb = make_chain_block(h, side_prev, t0 + h, bits,
+                                        chain_addr(h, 21), block_subsidy(h));
+            const bool accepted = cs_f1.accept_block(sb, &err);
+            if (h < 6) {
+                CHECK(accepted);
+                side_prev = block_hash(sb.header);
+                side_height = h;
+            } else {
+                // Chainwork exceeds the active tip, but the branch tip (6) is
+                // below checkpoint 7: switching must be refused.
+                CHECK(!accepted);
+                CHECK(err.find("contradicts checkpoint") != std::string::npos);
+            }
+        }
+        CHECK(side_height == 5);
+        CHECK(cs_f1.height() == 7);
+        CHECK(cs_f1.tip_hash() == main_hashes[7]);
+        CHECK(cs_f1.is_active(main_hashes[7]));
+        CHECK(cs_f1.last_checkpoint().height == 7);
+    }
 }
 
 void test_mempool() {
@@ -1551,6 +1613,20 @@ void test_mempool() {
     CHECK(!mp5.add(txA, utxo, tip, &err));
     CHECK(err.find("too large") != std::string::npos);
 
+    // Post-reorg purge: u1 disappears from the UTXO set -> txA and its
+    // descendant txC are removed, txB (independent) stays.
+    Mempool mp_purge;
+    CHECK(mp_purge.add(txA, utxo, tip, &err));
+    CHECK(mp_purge.add(txB, utxo, tip, &err));
+    CHECK(mp_purge.add(txC, utxo, tip, &err));
+    CHECK(mp_purge.size() == 3);
+    UtxoSet utxo_after_reorg = utxo;
+    CHECK(utxo_after_reorg.spend(u1));
+    CHECK(mp_purge.purge_invalid(utxo_after_reorg, tip) == 2);
+    CHECK(mp_purge.size() == 1);
+    CHECK(mp_purge.contains(idB) && !mp_purge.contains(idA) && !mp_purge.contains(idC));
+    CHECK(mp_purge.purge_invalid(utxo_after_reorg, tip) == 0);
+
     // Clear.
     mp2.clear();
     CHECK(mp2.size() == 0 && mp2.bytes() == 0);
@@ -1665,6 +1741,108 @@ bool replace_json_string_field(std::string& json, const std::string& key,
     if (end == std::string::npos) return false;
     json.replace(pos + 1, end - pos - 1, value);
     return true;
+}
+
+void test_verified_cache_and_parallel_blocks() {
+    clear_verified_input_cache();
+    HybridSigningKey key = hybrid_keygen();
+    const Bytes addr = address_from_public_key(key.pk);
+    const Bytes dest = sha3_512(Bytes{'c', 'a', 'c', 'h', 'e'});
+    const Bytes prev = sha3_512(Bytes{'p', 'a', 'r', 'b', 'l', 'o', 'c', 'k'});
+    UtxoSet utxo;
+    std::vector<Transaction> txs;
+    int64_t total_fees = 0;
+    for (int i = 0; i < 4; ++i) {
+        OutPoint op{sha3_512(Bytes{'p', 'a', 'r', static_cast<uint8_t>(i)}), 0};
+        CHECK(utxo.add(op, Utxo{50 * kCoin, addr, 0, false}));
+        Transaction tx;
+        tx.version = 1;
+        tx.locktime = 0;
+        TxIn in;
+        in.prev_txid = op.txid;
+        in.prev_vout = 0;
+        in.sequence = 0xffffffffu;
+        in.public_key = key.pk;
+        tx.inputs.push_back(in);
+        TxOut o;
+        o.value = 50 * kCoin - 1000 - i * 500;
+        o.address = dest;
+        tx.outputs.push_back(o);
+        tx.inputs[0].signature = sign_input(key, tx, 0);
+        CHECK(validate_tx_structure(tx));
+        total_fees += 1000 + i * 500;
+        txs.push_back(std::move(tx));
+    }
+    std::vector<Transaction> block_txs;
+    block_txs.push_back(make_coinbase(block_subsidy(2) + total_fees, dest, 2));
+    for (const auto& tx : txs) block_txs.push_back(tx);
+    Block b = make_block(2, prev, block_txs);
+    const VerifiedCacheStats before = verified_input_cache_stats();
+    UtxoSet after = utxo;
+    std::string err;
+    CHECK(connect_block(b, after, &err));
+    const VerifiedCacheStats after_stats = verified_input_cache_stats();
+    CHECK(after_stats.misses >= before.misses + 4);
+    CHECK(after_stats.inserts >= before.inserts + 4);
+    for (const auto& tx : txs) {
+        CHECK(after.get(OutPoint{tx.inputs[0].prev_txid, 0}) == nullptr);
+        CHECK(after.get(OutPoint{txid(tx), 0}) != nullptr);
+    }
+
+    // Invalid signature anywhere rejects the whole multi-tx block, atomically.
+    {
+        Transaction bad = txs[2];
+        bad.inputs[0].signature[0] ^= 0x01;
+        Block bb = make_block(
+            2, prev,
+            {make_coinbase(block_subsidy(2) + total_fees, dest, 2), txs[0], txs[1], bad, txs[3]});
+        UtxoSet copy = utxo;
+        const size_t size_before = copy.size();
+        CHECK(!connect_block(bb, copy, &err));
+        CHECK(err.find("signature") != std::string::npos);
+        CHECK(copy.size() == size_before);
+    }
+
+    // Mempool admission then block connection: verified once (cache hit).
+    {
+        clear_verified_input_cache();
+        Mempool mp;
+        UtxoSet one;
+        OutPoint op{sha3_512(Bytes{'m', 'e', 'm'}), 0};
+        CHECK(one.add(op, Utxo{50 * kCoin, addr, 0, false}));
+        const int64_t relay_fee = static_cast<int64_t>(tx_size_for(1, 1));
+        Transaction tx;
+        tx.version = 1;
+        tx.locktime = 0;
+        TxIn in;
+        in.prev_txid = op.txid;
+        in.prev_vout = 0;
+        in.sequence = 0xffffffffu;
+        in.public_key = key.pk;
+        tx.inputs.push_back(in);
+        TxOut o;
+        o.value = 50 * kCoin - relay_fee;
+        o.address = dest;
+        tx.outputs.push_back(o);
+        tx.inputs[0].signature = sign_input(key, tx, 0);
+        CHECK(mp.add(tx, one, 0, &err));
+        const VerifiedCacheStats s1 = verified_input_cache_stats();
+        CHECK(s1.inserts == 1);
+        Block bm =
+            make_block(2, prev, {make_coinbase(block_subsidy(2) + relay_fee, dest, 2), tx});
+        UtxoSet two = one;
+        CHECK(connect_block(bm, two, &err));
+        const VerifiedCacheStats s2 = verified_input_cache_stats();
+        CHECK(s2.hits >= s1.hits + 1);
+        CHECK(s2.misses == s1.misses);
+        CHECK(s2.inserts == s1.inserts);
+        // Witness mutation keeps txid but changes wtxid -> no false cache hit.
+        Transaction mutated = tx;
+        CHECK(txid(mutated) == txid(tx));
+        mutated.inputs[0].signature[0] ^= 0x01;
+        CHECK(!verify_input_cached(mutated, 0, addr));
+    }
+    clear_verified_input_cache();
 }
 
 void test_wallet_codec_io() {
@@ -1818,7 +1996,7 @@ void test_wallet_build_tx() {
     Wallet w;
     w.index = 1;
     w.address = addr;
-    w.key = key;
+    w.key = std::move(key);
 
     auto make_utxo = [&](uint8_t seed, int64_t value, uint64_t height, bool coinbase) {
         UtxoInput u;
@@ -1923,6 +2101,119 @@ void test_wallet_build_tx() {
     CHECK(err.find("duplicate") != std::string::npos);
     CHECK(!build_transaction(w, {u50}, dest, 51 * kCoin, rate, 101, Bytes{}, tmp, &err));
     CHECK(err.find("insufficient") != std::string::npos);
+
+    // Batch: 1 input -> 100 outputs (one witness pays for all payments).
+    {
+        std::vector<Payment> payments;
+        for (int i = 0; i < 100; ++i) {
+            Payment p;
+            p.address = sha3_512(Bytes{'b', 'a', 't', 'c', 'h', static_cast<uint8_t>(i)});
+            p.amount = 1000;
+            payments.push_back(p);
+        }
+        TxPlan batch;
+        CHECK(build_transaction_batch(w, {u50}, payments, rate, 101, Bytes{}, batch, &err));
+        CHECK(batch.spent.size() == 1);
+        CHECK(batch.tx.inputs.size() == 1);
+        CHECK(batch.tx.outputs.size() == 101);
+        CHECK(batch.size == tx_size_for(1, 101));
+        CHECK(batch.size == 44847);
+        CHECK(batch.fee == static_cast<int64_t>(batch.size));
+        CHECK(batch.change == 50 * kCoin - 100000 - batch.fee);
+        CHECK(batch.tx.outputs[0].address == payments[0].address);
+        CHECK(batch.tx.outputs[0].value == 1000);
+        CHECK(batch.tx.outputs[99].address == payments[99].address);
+        CHECK(batch.tx.outputs[99].value == 1000);
+        CHECK(batch.tx.outputs[100].address == addr);
+        CHECK(batch.tx.outputs[100].value == batch.change);
+        CHECK(batch.size / payments.size() < 500);
+        CHECK(validate_tx_structure(batch.tx));
+        CHECK(verify_input(batch.tx, 0, addr));
+
+        UtxoSet buset;
+        CHECK(buset.add(u50.outpoint, Utxo{u50.value, addr, u50.height, true}));
+        Block bb = make_block(101, sha3_512(Bytes{'b', 'a', 't', 'c', 'h'}),
+                              {make_coinbase(block_subsidy(101) + batch.fee, dest), batch.tx});
+        CHECK(connect_block(bb, buset, &err));
+        CHECK(buset.get(u50.outpoint) == nullptr);
+        const Utxo* paid0 = buset.get(OutPoint{txid(batch.tx), 0});
+        CHECK(paid0 != nullptr && paid0->value == 1000 &&
+              paid0->address == payments[0].address);
+    }
+
+    // Batch keeps largest-first minimal input selection (1 big input preferred).
+    {
+        const UtxoInput u_small = make_utxo(11, 3 * kCoin, 0, false);
+        std::vector<Payment> two = {{dest, 1000}, {dest, 1000}};
+        TxPlan bp;
+        CHECK(build_transaction_batch(w, {u_small, u50}, two, rate, 101, Bytes{}, bp, &err));
+        CHECK(bp.spent.size() == 1);
+        CHECK(bp.spent[0].outpoint == u50.outpoint);
+        CHECK(bp.tx.outputs.size() == 3);  // 2 payments + change
+    }
+
+    // Batch needing 2 inputs, and batch rejections.
+    {
+        std::vector<Payment> two_big = {{dest, 1 * kCoin}, {dest, 1 * kCoin}};
+        TxPlan bp;
+        CHECK(build_transaction_batch(w, {ua, ub}, two_big, rate, 0, Bytes{}, bp, &err));
+        CHECK(bp.spent.size() == 2);
+        CHECK(bp.tx.outputs.size() == 3);
+        CHECK(bp.size == tx_size_for(2, 3));
+        CHECK(bp.fee == static_cast<int64_t>(bp.size));
+
+        CHECK(!build_transaction_batch(w, {u50}, {}, rate, 101, Bytes{}, bp, &err));
+        CHECK(err.find("no payments") != std::string::npos);
+        CHECK(!build_transaction_batch(w, {u50}, {{Bytes(10, 0), 1000}}, rate, 101, Bytes{}, bp,
+                                       &err));
+        CHECK(err.find("recipient") != std::string::npos);
+        CHECK(!build_transaction_batch(w, {u50}, {{dest, 0}}, rate, 101, Bytes{}, bp, &err));
+        CHECK(err.find("amount") != std::string::npos);
+        CHECK(!build_transaction_batch(w, {u50}, {{dest, kMaxMoney}, {dest, kMaxMoney}}, rate, 101,
+                                       Bytes{}, bp, &err));
+        CHECK(err.find("output sum") != std::string::npos);
+        std::vector<Payment> huge(14000);
+        for (auto& p : huge) p = Payment{dest, 1000};
+        CHECK(!build_transaction_batch(w, {u50}, huge, rate, 101, Bytes{}, bp, &err));
+        CHECK(err.find("too large") != std::string::npos);
+    }
+
+    // Sweep: spends every eligible UTXO into one output minus fee.
+    {
+        TxPlan sp;
+        CHECK(build_sweep_transaction(w, {u50, u5}, Bytes{}, rate, 101, sp, &err));
+        CHECK(sp.spent.size() == 2);
+        CHECK(sp.tx.inputs.size() == 2);
+        CHECK(sp.tx.outputs.size() == 1);
+        CHECK(sp.tx.outputs[0].address == addr);
+        CHECK(sp.size == tx_size_for(2, 1));
+        CHECK(sp.fee == static_cast<int64_t>(sp.size));
+        CHECK(sp.change == 0);
+        CHECK(sp.tx.outputs[0].value == (50 + 5) * kCoin - sp.fee);
+        CHECK(verify_input(sp.tx, 0, addr));
+        CHECK(verify_input(sp.tx, 1, addr));
+
+        CHECK(build_sweep_transaction(w, {u50, u5}, dest, rate, 101, sp, &err));
+        CHECK(sp.tx.outputs.size() == 1 && sp.tx.outputs[0].address == dest);
+
+        TxPlan sp2;
+        CHECK(build_sweep_transaction(w, {u_imm, u5}, Bytes{}, rate, 100, sp2, &err));
+        CHECK(sp2.spent.size() == 1 && sp2.spent[0].outpoint == u5.outpoint);
+
+        CHECK(!build_sweep_transaction(w, {}, Bytes{}, rate, 0, sp, &err));
+        CHECK(err.find("insufficient") != std::string::npos);
+        CHECK(!build_sweep_transaction(w, {u_imm}, Bytes{}, rate, 100, sp, &err));
+        CHECK(err.find("insufficient") != std::string::npos);
+        CHECK(!build_sweep_transaction(w, {u50}, Bytes(5, 0), rate, 101, sp, &err));
+        CHECK(err.find("destination") != std::string::npos);
+
+        const UtxoInput u_tiny = make_utxo(12, size1 + kDust - 1, 0, false);
+        CHECK(!build_sweep_transaction(w, {u_tiny}, Bytes{}, rate, 0, sp, &err));
+        CHECK(err.find("below dust") != std::string::npos);
+        const UtxoInput u_nofee = make_utxo(13, size1, 0, false);
+        CHECK(!build_sweep_transaction(w, {u_nofee}, Bytes{}, rate, 0, sp, &err));
+        CHECK(err.find("insufficient") != std::string::npos);
+    }
 }
 
 std::string plain_authority_text(uint32_t index, const Bytes& id, const HybridSigningKey& key) {
@@ -2068,11 +2359,10 @@ void test_authority(const ChainTestFixture& f) {
     const Bytes block_hash = sha3_512(Bytes{'b', 'l', 'o', 'c', 'k', '1', '0', '0'});
     std::vector<CheckpointSig> sigs;
     for (uint32_t i = 0; i < 5; ++i) {
+        const Bytes aid = authority_id_from_public_key(f.auth_keys[i].pk);
         AuthorityKey k;
-        k.index = i;
-        k.authority_id = authority_id_from_public_key(f.auth_keys[i].pk);
-        k.public_key = f.auth_keys[i].pk;
-        k.key = f.auth_keys[i];
+        CHECK(load_plain_authority(plain_authority_text(i, aid, f.auth_keys[i]), k, &err));
+        CHECK(k.index == i);
         CheckpointSig sig;
         CHECK(sign_checkpoint(k, 100, block_hash, sig, &err));
         CHECK(sig.signer_index == i);
@@ -2301,6 +2591,85 @@ void test_p2p_codec() {
     put_u32_le(hm_huge, 100000);
     CHECK(!decode_headers(hm_huge, 2000, hm2, &err));
     CHECK(decode_headers(Bytes{0, 0, 0, 0}, 10, hm2, &err) && hm2.headers.empty());
+
+    // Compact block relay codecs (BIP152-style, strict bounds).
+    SendCmpctMsg sc;
+    sc.version = 1;
+    sc.enabled = true;
+    SendCmpctMsg sc2;
+    CHECK(decode_sendcmpct(encode_sendcmpct(sc), sc2, &err));
+    CHECK(sc2.version == 1 && sc2.enabled);
+    const Bytes sc_raw = encode_sendcmpct(sc);
+    CHECK(!decode_sendcmpct(Bytes(sc_raw.begin(), sc_raw.end() - 1), sc2, &err));
+    Bytes sc_trailing = sc_raw;
+    sc_trailing.push_back(0);
+    CHECK(!decode_sendcmpct(sc_trailing, sc2, &err));
+    Bytes sc_bad = sc_raw;
+    sc_bad[4] = 2;
+    CHECK(!decode_sendcmpct(sc_bad, sc2, &err));
+
+    CompactBlockRequest cbr;
+    cbr.block_hash = block_hash(b.header);
+    CompactBlockRequest cbr2;
+    CHECK(decode_compact_block_request(encode_compact_block_request(cbr), cbr2, &err));
+    CHECK(cbr2.block_hash == cbr.block_hash);
+    CHECK(!decode_compact_block_request(Bytes(63, 0), cbr2, &err));
+    CHECK(!decode_compact_block_request(Bytes(65, 0), cbr2, &err));
+
+    CompactBlockMsg cbm;
+    cbm.header = b.header;
+    cbm.coinbase = b.txs[0];
+    const Bytes wid = wtxid(tx);
+    cbm.short_ids.emplace_back(wid.begin(), wid.begin() + kCompactShortIdSize);
+    cbm.short_ids.push_back(Bytes(kCompactShortIdSize, 0xAB));
+    CompactBlockMsg cbm2;
+    CHECK(decode_compact_block(encode_compact_block(cbm), 100, cbm2, &err));
+    CHECK(cbm2.header.height == b.header.height && cbm2.header.nonce == b.header.nonce);
+    CHECK(txid(cbm2.coinbase) == txid(cbm.coinbase));
+    CHECK(cbm2.short_ids.size() == 2 && cbm2.short_ids[0] == cbm.short_ids[0] &&
+          cbm2.short_ids[1] == cbm.short_ids[1]);
+    CHECK(!decode_compact_block(encode_compact_block(cbm), 2, cbm2, &err));
+    CHECK(!decode_compact_block(encode_compact_block(cbm), 1, cbm2, &err));
+    const Bytes cbm_raw = encode_compact_block(cbm);
+    CHECK(!decode_compact_block(Bytes(cbm_raw.begin(), cbm_raw.end() - 1), 100, cbm2, &err));
+    Bytes cbm_trailing = cbm_raw;
+    cbm_trailing.push_back(0);
+    CHECK(!decode_compact_block(cbm_trailing, 100, cbm2, &err));
+    Bytes cbm_short;
+    put_u32_le(cbm_short, 1);
+    cbm_short.push_back(0);  // non-coinbase tx payload: invalid length
+    CHECK(!decode_compact_block(cbm_short, 100, cbm2, &err));
+
+    GetBlockTxnMsg gbt;
+    gbt.block_hash = block_hash(b.header);
+    gbt.indexes = {1, 3};
+    GetBlockTxnMsg gbt2;
+    CHECK(decode_get_block_txn(encode_get_block_txn(gbt), 10, gbt2, &err));
+    CHECK(gbt2.block_hash == gbt.block_hash && gbt2.indexes == gbt.indexes);
+    CHECK(!decode_get_block_txn(encode_get_block_txn(gbt), 1, gbt2, &err));
+    const Bytes gbt_raw = encode_get_block_txn(gbt);
+    CHECK(!decode_get_block_txn(Bytes(gbt_raw.begin(), gbt_raw.end() - 1), 10, gbt2, &err));
+    Bytes gbt_trailing = gbt_raw;
+    gbt_trailing.push_back(0);
+    CHECK(!decode_get_block_txn(gbt_trailing, 10, gbt2, &err));
+    Bytes gbt_huge;
+    gbt_huge.assign(64, 0);
+    put_u32_le(gbt_huge, 100000);
+    CHECK(!decode_get_block_txn(gbt_huge, 10000, gbt2, &err));
+
+    BlockTxnMsg bt;
+    bt.block_hash = block_hash(b.header);
+    bt.txs.emplace_back(1, tx);
+    BlockTxnMsg bt2;
+    CHECK(decode_block_txn(encode_block_txn(bt), 10, bt2, &err));
+    CHECK(bt2.block_hash == bt.block_hash && bt2.txs.size() == 1 &&
+          bt2.txs[0].first == 1 && txid(bt2.txs[0].second) == txid(tx));
+    CHECK(!decode_block_txn(encode_block_txn(bt), 0, bt2, &err));
+    const Bytes bt_raw = encode_block_txn(bt);
+    CHECK(!decode_block_txn(Bytes(bt_raw.begin(), bt_raw.end() - 1), 10, bt2, &err));
+    Bytes bt_trailing = bt_raw;
+    bt_trailing.push_back(0);
+    CHECK(!decode_block_txn(bt_trailing, 10, bt2, &err));
 }
 
 void drain_net(std::map<uint64_t, std::unique_ptr<P2PNode>>& net) {
@@ -2349,7 +2718,7 @@ void test_p2p_nodes(const ChainTestFixture& f) {
     Wallet w;
     w.index = 1;
     w.address = wallet_addr;
-    w.key = wallet_key;
+    w.key = std::move(wallet_key);
     UtxoInput u;
     u.outpoint = OutPoint{txid(b1.txs[0]), 0};
     u.value = 50 * kCoin;
@@ -2408,6 +2777,20 @@ void test_p2p_nodes(const ChainTestFixture& f) {
     CHECK(net[3]->chain().last_checkpoint().height == 100);
     CHECK(net[2]->chain().checkpoints().count(100) == 1);
     CHECK(net[3]->chain().checkpoints().count(100) == 1);
+
+    // F6: replaying a known checkpoint (even with a bogus signature for the
+    // same height/hash) is ignored without verification, penalty or dirty flag.
+    (void)net[2]->take_dirty();
+    net[2]->on_message(1, encode_message(MsgType::Checkpoint, encode_checkpoint(cp100)));
+    CHECK(!net[2]->dirty());
+    SignedCheckpoint replay_bad = cp100;
+    replay_bad.signatures[0].signature[0] ^= 0x01;
+    net[2]->on_message(1, encode_message(MsgType::Checkpoint, encode_checkpoint(replay_bad)));
+    CHECK(!net[2]->is_banned(1));
+    CHECK(!net[2]->dirty());
+    (void)net[1]->take_dirty();
+    CHECK(net[1]->submit_checkpoint(cp100, &err));
+    CHECK(!net[1]->dirty());
 
     // Persistence roundtrip: save state (blocks + checkpoints + mempool), reload.
     {
@@ -2483,6 +2866,68 @@ void test_p2p_nodes(const ChainTestFixture& f) {
         CHECK(!parse_genesis_allocation_json("{}", parsed, &err));
     }
 
+    // Compact block relay: block 103 spends plan.tx which B and C already have
+    // in their mempool -> reconstructed from short ids, no full block sent.
+    CHECK(net[1]->peer(2) != nullptr && net[1]->peer(2)->compact_enabled);
+    CHECK(net[2]->peer(1) != nullptr && net[2]->peer(1)->compact_enabled);
+    auto make_tx_block = [&](uint64_t height, const Bytes& prev_hash, const Transaction& tx,
+                             int64_t fee) {
+        Block blk;
+        blk.header.version = 1;
+        blk.header.height = height;
+        blk.header.prev_hash = prev_hash;
+        blk.header.timestamp = t0 + 600 * height;
+        blk.header.bits = kPowLimitBits;
+        blk.header.nonce = 0;
+        blk.txs.push_back(
+            make_coinbase(block_subsidy(height) + fee, chain_addr(height, 9),
+                          static_cast<uint32_t>(height)));
+        blk.txs.push_back(tx);
+        blk.header.merkle_root = compute_merkle_root(blk.txs);
+        for (uint64_t nonce = 0; nonce < 10000000; ++nonce) {
+            blk.header.nonce = nonce;
+            if (check_pow(blk.header)) return blk;
+        }
+        throw std::runtime_error("compact test mining failed");
+    };
+    Block b103 = make_tx_block(103, h102, plan.tx, plan.fee);
+    CHECK(net[1]->submit_block(b103, &err));
+    drain_net(net);
+    const Bytes h103 = block_hash(b103.header);
+    CHECK(net[1]->chain().height() == 103 && net[1]->chain().tip_hash() == h103);
+    CHECK(net[2]->chain().height() == 103 && net[2]->chain().tip_hash() == h103);
+    CHECK(net[3]->chain().height() == 103 && net[3]->chain().tip_hash() == h103);
+    CHECK(net[2]->compact_blocks_accepted() == 2);
+    CHECK(net[3]->compact_blocks_accepted() == 2);
+    CHECK(net[2]->pending_compact_count() == 0);
+
+    // Compact block with missing transactions: GetBlockTxn -> BlockTxn -> accept.
+    {
+        std::map<uint64_t, std::unique_ptr<P2PNode>> net2;
+        net2[1] = std::make_unique<P2PNode>(base, Mempool{}, pp, 71);
+        net2[2] = std::make_unique<P2PNode>(base, Mempool{}, pp, 72);
+        net2[1]->add_peer(2);
+        net2[2]->add_peer(1);
+        drain_net(net2);
+        CHECK(net2[1]->peer(2)->compact_enabled && net2[2]->peer(1)->compact_enabled);
+        Block b102b = make_chain_block(102, hashes[101], t0 + 600 * 102, kPowLimitBits,
+                                       chain_addr(102, 9), 0);
+        CHECK(net2[1]->submit_block(b102b, &err));
+        drain_net(net2);
+        CHECK(net2[1]->chain().height() == 102 && net2[2]->chain().height() == 102);
+        CHECK(net2[2]->compact_blocks_accepted() == 1);
+        Block b103b = make_tx_block(103, block_hash(b102b.header), plan.tx, plan.fee);
+        CHECK(net2[1]->submit_block(b103b, &err));
+        drain_net(net2);
+        const Bytes h103b = block_hash(b103b.header);
+        CHECK(net2[1]->chain().height() == 103);
+        CHECK(net2[2]->chain().height() == 103 && net2[2]->chain().tip_hash() == h103b);
+        CHECK(net2[1]->compact_blocks_accepted() == 0);
+        CHECK(net2[2]->compact_blocks_accepted() == 2);
+        CHECK(net2[2]->pending_compact_count() == 0);
+        CHECK(net2[2]->mempool().size() == 0);
+    }
+
     // Fake-peer tests on node E (isolated).
     P2PNode E(base, Mempool{}, pp, 44);
     auto fake_handshake = [&](P2PNode& node, uint64_t peer_id, const std::string& network) {
@@ -2510,6 +2955,22 @@ void test_p2p_nodes(const ChainTestFixture& f) {
     Bytes ppayload;
     CHECK(decode_message(out[0].second, 1000, ptype, ppayload, &err));
     CHECK(ptype == MsgType::Pong && ppayload == ping_payload);
+
+    // SendCmpct handshake message enables compact announcements for the peer.
+    CHECK(E.peer(50) != nullptr && !E.peer(50)->compact_enabled);
+    SendCmpctMsg sc;
+    sc.version = 1;
+    sc.enabled = true;
+    E.on_message(50, encode_message(MsgType::SendCmpct, encode_sendcmpct(sc)));
+    CHECK(E.peer(50) != nullptr && E.peer(50)->compact_enabled);
+
+    // Unsolicited CompactBlock (no prior request) -> malformed -> banned.
+    fake_handshake(E, 58, pp.network);
+    CompactBlockMsg unsolicited;
+    unsolicited.header = b102.header;
+    unsolicited.coinbase = make_coinbase(0, chain_addr(102, 2), 102);
+    E.on_message(58, encode_message(MsgType::CompactBlock, encode_compact_block(unsolicited)));
+    CHECK(E.is_banned(58));
 
     // Malformed bytes -> banned.
     fake_handshake(E, 51, pp.network);
@@ -2582,6 +3043,406 @@ void test_p2p_nodes(const ChainTestFixture& f) {
     v.tip_hash = Bytes(64, 0);
     F.on_message(60, encode_message(MsgType::Version, encode_version(v)));
     CHECK(F.is_banned(60));
+
+    auto make_unique_inv = [](uint8_t type, size_t n, uint8_t tag) {
+        InvMsg inv;
+        inv.items.reserve(n);
+        for (size_t i = 0; i < n; ++i) {
+            Bytes label = {'i', 'n', 'v', tag};
+            put_u64_le(label, i);
+            inv.items.push_back(InvItem{type, sha3_512(label)});
+        }
+        return inv;
+    };
+
+    // F2: massive Inv from one peer is bounded (global/per-peer caps, items
+    // processed per message, compact requests) and cannot block sync.
+    {
+        P2PParams lim = pp;
+        lim.max_requested_tx = 25;
+        lim.max_requested_tx_per_peer = 20;
+        lim.max_requested_blocks = 30;
+        lim.max_requested_blocks_per_peer = 10;
+        lim.max_compact_requests = 8;
+        lim.max_compact_requests_per_peer = 4;
+        lim.max_inv_process_items = 30;
+        lim.max_getdata_items = 100;
+        lim.max_outbox_messages = 64;
+        lim.max_outbox_bytes = 1024 * 1024;
+        P2PNode G(base, Mempool{}, lim, 61);
+        fake_handshake(G, 70, lim.network);
+        (void)G.take_outbox();
+
+        InvMsg txinv = make_unique_inv(1, 5000, 1);
+        G.on_message(70, encode_message(MsgType::Inv, encode_inv(txinv)));
+        CHECK(G.requested_tx_count() == lim.max_requested_tx_per_peer);
+        {
+            auto out = G.take_outbox();
+            CHECK(out.size() == 1);
+            MsgType t;
+            Bytes p;
+            CHECK(decode_message(out[0].second, lim.max_message_bytes, t, p, &err));
+            CHECK(t == MsgType::GetData);
+            InvMsg got;
+            CHECK(decode_inv(p, lim.max_getdata_items, got, &err));
+            CHECK(got.items.size() == lim.max_requested_tx_per_peer);
+        }
+        fake_handshake(G, 71, lim.network);
+        (void)G.take_outbox();
+        InvMsg txinv2 = make_unique_inv(1, 5000, 2);
+        G.on_message(71, encode_message(MsgType::Inv, encode_inv(txinv2)));
+        CHECK(G.requested_tx_count() == lim.max_requested_tx);
+        (void)G.take_outbox();
+
+        SendCmpctMsg sc2;
+        sc2.version = 1;
+        sc2.enabled = true;
+        G.on_message(70, encode_message(MsgType::SendCmpct, encode_sendcmpct(sc2)));
+        (void)G.take_outbox();
+        InvMsg binv = make_unique_inv(2, 5000, 3);
+        G.on_message(70, encode_message(MsgType::Inv, encode_inv(binv)));
+        CHECK(G.compact_request_count() == lim.max_compact_requests_per_peer);
+        CHECK(G.requested_block_count() == lim.max_compact_requests_per_peer);
+        CHECK(G.requested_block_count() <= lim.max_requested_blocks_per_peer);
+        {
+            auto out = G.take_outbox();
+            CHECK(out.size() == lim.max_compact_requests_per_peer);
+            for (const auto& item : out) {
+                MsgType t;
+                Bytes p;
+                CHECK(decode_message(item.second, lim.max_message_bytes, t, p, &err));
+                CHECK(t == MsgType::GetCompactBlock);
+            }
+        }
+    }
+
+    // F3: GetData duplicates are deduplicated; queue() enforces message and byte
+    // budgets before storing anything.
+    {
+        P2PNode G(base, Mempool{}, pp, 62);
+        CHECK(G.submit_transaction(plan.tx, &err));
+        fake_handshake(G, 80, pp.network);
+        (void)G.take_outbox();
+        InvMsg req;
+        req.items.assign(1000, InvItem{1, tx_id});
+        G.on_message(80, encode_message(MsgType::GetData, encode_inv(req)));
+        {
+            auto out = G.take_outbox();
+            CHECK(out.size() == 1);
+            MsgType t;
+            Bytes p;
+            CHECK(decode_message(out[0].second, pp.max_message_bytes, t, p, &err));
+            CHECK(t == MsgType::Tx);
+        }
+        InvMsg breq;
+        breq.items.assign(1000, InvItem{2, base.tip_hash()});
+        G.on_message(80, encode_message(MsgType::GetData, encode_inv(breq)));
+        {
+            auto out = G.take_outbox();
+            CHECK(out.size() == 1);
+            MsgType t;
+            Bytes p;
+            CHECK(decode_message(out[0].second, pp.max_message_bytes, t, p, &err));
+            CHECK(t == MsgType::Block);
+        }
+
+        P2PParams bpp = pp;
+        bpp.max_outbox_messages = 2;
+        P2PNode B2(base, Mempool{}, bpp, 63);
+        fake_handshake(B2, 81, bpp.network);
+        (void)B2.take_outbox();
+        InvMsg many;
+        for (uint64_t h = 1; h <= 5; ++h) {
+            Bytes bh;
+            CHECK(base.active_hash(h, bh));
+            many.items.push_back(InvItem{2, bh});
+        }
+        B2.on_message(81, encode_message(MsgType::GetData, encode_inv(many)));
+        CHECK(B2.take_outbox().size() == bpp.max_outbox_messages);
+
+        P2PParams obpp = pp;
+        obpp.max_outbox_messages = 100;
+        obpp.max_outbox_bytes = 400;
+        P2PNode B3(base, Mempool{}, obpp, 64);
+        fake_handshake(B3, 82, obpp.network);
+        (void)B3.take_outbox();
+        B3.on_message(82, encode_message(MsgType::GetData, encode_inv(many)));
+        auto byte_bounded = B3.take_outbox();
+        size_t total_bytes = 0;
+        for (const auto& item : byte_bounded) total_bytes += item.second.size();
+        CHECK(byte_bounded.size() < 5);
+        CHECK(total_bytes <= obpp.max_outbox_bytes);
+    }
+
+    // F5: oversized compact coinbase rejected before pending storage.
+    {
+        P2PNode G(base, Mempool{}, pp, 65);
+        fake_handshake(G, 90, pp.network);
+        SendCmpctMsg sc;
+        sc.version = 1;
+        sc.enabled = true;
+        G.on_message(90, encode_message(MsgType::SendCmpct, encode_sendcmpct(sc)));
+        (void)G.take_outbox();
+
+        BlockHeader hdr;
+        hdr.version = 1;
+        hdr.height = 102;
+        hdr.prev_hash = base.tip_hash();
+        hdr.merkle_root = sha3_512(Bytes{'b', 'i', 'g', 'c', 'b'});
+        hdr.timestamp = t0 + 600 * 102 + 20;
+        hdr.bits = kPowLimitBits;
+        hdr.nonce = 0;
+        const Bytes bh = block_hash(hdr);
+        InvMsg inv;
+        inv.items.push_back(InvItem{2, bh});
+        G.on_message(90, encode_message(MsgType::Inv, encode_inv(inv)));
+        {
+            auto out = G.take_outbox();
+            CHECK(out.size() == 1);
+            MsgType t;
+            Bytes p;
+            CHECK(decode_message(out[0].second, pp.max_message_bytes, t, p, &err));
+            CHECK(t == MsgType::GetCompactBlock);
+        }
+        CompactBlockMsg big;
+        big.header = hdr;
+        big.coinbase = make_coinbase(0, chain_addr(102, 40), 102);
+        for (int i = 0; i < 100; ++i) {
+            TxOut o;
+            o.value = 1;
+            o.address = chain_addr(102, 41);
+            big.coinbase.outputs.push_back(o);
+        }
+        CHECK(serialize_tx_full(big.coinbase).size() > pp.max_compact_coinbase_bytes);
+        const Bytes raw_big = encode_compact_block(big);
+        CompactBlockMsg tmp;
+        CHECK(!decode_compact_block(raw_big, pp.max_compact_txs, tmp, &err));
+        G.on_message(90, encode_message(MsgType::CompactBlock, raw_big));
+        CHECK(G.is_banned(90));
+        CHECK(G.pending_compact_count() == 0);
+        G.remove_peer(90);
+        CHECK(G.compact_request_count() == 0);
+        CHECK(G.requested_block_count() == 0);
+    }
+
+    // F2/F5: pending compact + request cleanup on disconnect, and timeout GC.
+    {
+        P2PParams tpp = pp;
+        tpp.request_timeout_ms = 50;
+        P2PNode G(base, Mempool{}, tpp, 66);
+        fake_handshake(G, 91, tpp.network);
+        SendCmpctMsg sc;
+        sc.version = 1;
+        sc.enabled = true;
+        G.on_message(91, encode_message(MsgType::SendCmpct, encode_sendcmpct(sc)));
+        (void)G.take_outbox();
+        BlockHeader hdr;
+        hdr.version = 1;
+        hdr.height = 103;
+        hdr.prev_hash = base.tip_hash();
+        hdr.merkle_root = sha3_512(Bytes{'p', 'e', 'n', 'd'});
+        hdr.timestamp = t0 + 600 * 103 + 20;
+        hdr.bits = kPowLimitBits;
+        hdr.nonce = 0;
+        const Bytes bh = block_hash(hdr);
+        InvMsg inv;
+        inv.items.push_back(InvItem{2, bh});
+        G.on_message(91, encode_message(MsgType::Inv, encode_inv(inv)));
+        (void)G.take_outbox();
+        CompactBlockMsg cb;
+        cb.header = hdr;
+        cb.coinbase = make_coinbase(0, chain_addr(103, 42), 103);
+        cb.short_ids.push_back(Bytes(kCompactShortIdSize, 0xAB));
+        G.on_message(91, encode_message(MsgType::CompactBlock, encode_compact_block(cb)));
+        CHECK(G.pending_compact_count() == 1);
+        (void)G.take_outbox();
+        G.remove_peer(91);
+        CHECK(G.pending_compact_count() == 0);
+        CHECK(G.requested_block_count() == 0);
+        CHECK(G.compact_request_count() == 0);
+
+        P2PNode H(base, Mempool{}, tpp, 67);
+        fake_handshake(H, 92, tpp.network);
+        H.on_message(92, encode_message(MsgType::SendCmpct, encode_sendcmpct(sc)));
+        (void)H.take_outbox();
+        InvMsg txinv;
+        txinv.items.push_back(InvItem{1, sha3_512(Bytes{'s', 't', 'a', 'l', 'e'})});
+        H.on_message(92, encode_message(MsgType::Inv, encode_inv(txinv)));
+        CHECK(H.requested_tx_count() == 1);
+        (void)H.take_outbox();
+        BlockHeader hdr2 = hdr;
+        hdr2.height = 104;
+        hdr2.merkle_root = sha3_512(Bytes{'t', 'i', 'm', 'e', 'o', 'u', 't'});
+        const Bytes bh2 = block_hash(hdr2);
+        InvMsg binv;
+        binv.items.push_back(InvItem{2, bh2});
+        H.on_message(92, encode_message(MsgType::Inv, encode_inv(binv)));
+        (void)H.take_outbox();
+        CompactBlockMsg cb2;
+        cb2.header = hdr2;
+        cb2.coinbase = make_coinbase(0, chain_addr(104, 43), 104);
+        cb2.short_ids.push_back(Bytes(kCompactShortIdSize, 0xCD));
+        H.on_message(92, encode_message(MsgType::CompactBlock, encode_compact_block(cb2)));
+        CHECK(H.pending_compact_count() == 1);
+        std::this_thread::sleep_for(std::chrono::milliseconds(90));
+        Bytes ping_payload;
+        put_u64_le(ping_payload, 1);
+        H.on_message(92, encode_message(MsgType::Ping, ping_payload));
+        CHECK(H.pending_compact_count() == 0);
+        CHECK(H.requested_tx_count() == 0);
+        CHECK(H.requested_block_count() == 0);
+        CHECK(H.compact_request_count() == 0);
+    }
+}
+
+void test_mempool_reorg_storage(const ChainTestFixture& f) {
+    const uint64_t t0 = kGenesisTimestamp;
+    HybridSigningKey wallet_key = hybrid_keygen();
+    const Bytes wallet_addr = address_from_public_key(wallet_key.pk);
+
+    std::vector<PremineOutput> outs;
+    for (int i = 0; i < 4; ++i) {
+        outs.push_back(PremineOutput{wallet_addr, kPreminePerAllocation});
+    }
+    GenesisBlock gen = build_genesis("Exode", outs);
+    SignedCheckpoint gen_cp = sign_checkpoint_with(f.auth_keys, 0, gen.hash);
+
+    ChainState chain;
+    std::string err;
+    CHECK(ChainState::init(gen, f.auth, gen_cp, chain, &err));
+
+    Wallet w;
+    w.index = 1;
+    w.address = wallet_addr;
+    w.key = std::move(wallet_key);
+
+    std::vector<Bytes> hashes(103);
+    hashes[0] = gen.hash;
+    for (uint64_t h = 1; h <= 99; ++h) {
+        Block b = make_chain_block(h, hashes[h - 1], t0 + 600 * h, kPowLimitBits,
+                                   chain_addr(h, 30), 0);
+        CHECK(chain.accept_block(b, &err));
+        hashes[h] = block_hash(b.header);
+    }
+
+    UtxoInput premine_in;
+    bool found_premine = false;
+    for (const auto& [op, entry] : chain.utxo().entries()) {
+        if (entry.address == wallet_addr && entry.value == kPreminePerAllocation) {
+            premine_in.outpoint = op;
+            premine_in.value = entry.value;
+            premine_in.height = entry.height;
+            premine_in.coinbase = entry.coinbase;
+            premine_in.address = entry.address;
+            found_premine = true;
+            break;
+        }
+    }
+    CHECK(found_premine);
+    TxPlan plan1;
+    CHECK(build_sweep_transaction(w, {premine_in}, wallet_addr, 1000, 100, plan1, &err));
+    const Bytes id_tx1 = txid(plan1.tx);
+
+    auto make_tx_block = [&](uint64_t height, const Bytes& prev_hash, uint64_t ts,
+                             const Transaction& tx, int64_t fee) {
+        Block b;
+        b.header.version = 1;
+        b.header.height = height;
+        b.header.prev_hash = prev_hash;
+        b.header.timestamp = ts;
+        b.header.bits = kPowLimitBits;
+        b.header.nonce = 0;
+        b.txs.push_back(make_coinbase(block_subsidy(height) + fee, chain_addr(height, 31),
+                                      static_cast<uint32_t>(height)));
+        b.txs.push_back(tx);
+        b.header.merkle_root = compute_merkle_root(b.txs);
+        for (uint64_t nonce = 0; nonce < 10000000; ++nonce) {
+            b.header.nonce = nonce;
+            if (check_pow(b.header)) return b;
+        }
+        throw std::runtime_error("mempool reorg test mining failed");
+    };
+
+    Block b100 = make_tx_block(100, hashes[99], t0 + 600 * 100, plan1.tx, plan1.fee);
+    CHECK(chain.accept_block(b100, &err));
+    hashes[100] = block_hash(b100.header);
+    Block b101 = make_chain_block(101, hashes[100], t0 + 600 * 101, kPowLimitBits,
+                                  chain_addr(101, 30), 0);
+    CHECK(chain.accept_block(b101, &err));
+    hashes[101] = block_hash(b101.header);
+
+    UtxoInput tx1_out;
+    tx1_out.outpoint = OutPoint{id_tx1, 0};
+    tx1_out.value = plan1.tx.outputs[0].value;
+    tx1_out.height = 100;
+    tx1_out.coinbase = false;
+    tx1_out.address = wallet_addr;
+    TxPlan plan2;
+    CHECK(build_sweep_transaction(w, {tx1_out}, wallet_addr, 1000, 101, plan2, &err));
+    const Bytes id_tx2 = txid(plan2.tx);
+    Mempool mp;
+    CHECK(mp.add(plan2.tx, chain.utxo(), chain.height(), &err));
+    CHECK(mp.contains(id_tx2));
+    CHECK(chain.utxo().get(tx1_out.outpoint) != nullptr);
+
+    // Side branch (fork at 99) that removes block 100 (and its tx output).
+    std::vector<Block> branch;
+    Bytes prev = hashes[99];
+    for (uint64_t h = 100; h <= 102; ++h) {
+        Block sb = make_chain_block(h, prev, t0 + 600 * h + 50, kPowLimitBits,
+                                    chain_addr(h, 32), 0);
+        branch.push_back(sb);
+        prev = block_hash(sb.header);
+    }
+    const Bytes branch_tip = prev;
+
+    ChainState chain_for_p2p = chain;
+    Mempool mempool_for_p2p = mp;
+
+    // Save a state file with a stale mempool entry (chain reorged but no purge):
+    // load_state must skip the invalid mempool entry and still load the chain.
+    for (const auto& sb : branch) CHECK(chain.accept_block(sb, &err));
+    CHECK(chain.height() == 102);
+    CHECK(chain.tip_hash() == branch_tip);
+    CHECK(chain.utxo().get(tx1_out.outpoint) == nullptr);
+    CHECK(mp.contains(id_tx2));
+    const std::string stale_path =
+        (std::filesystem::temp_directory_path() / "nq_test_stale_state.dat").string();
+    std::remove(stale_path.c_str());
+    CHECK(save_state(stale_path, chain, mp, &err));
+    {
+        ChainState loaded;
+        Mempool lmp;
+        CHECK(load_state(stale_path, gen, f.auth, gen_cp, loaded, lmp, ChainStateParams{}, &err));
+        CHECK(loaded.height() == 102);
+        CHECK(loaded.tip_hash() == branch_tip);
+        CHECK(lmp.size() == 0);
+        CHECK(!lmp.contains(id_tx2));
+    }
+
+    // P2P path: submit_block triggers reorg purge, dropping tx2 and descendants.
+    P2PNode node(std::move(chain_for_p2p), std::move(mempool_for_p2p), P2PParams{}, 999);
+    CHECK(node.mempool().contains(id_tx2));
+    for (const auto& sb : branch) CHECK(node.submit_block(sb, &err));
+    CHECK(node.chain().height() == 102);
+    CHECK(node.chain().tip_hash() == branch_tip);
+    CHECK(node.mempool().size() == 0);
+    CHECK(!node.mempool().contains(id_tx2));
+
+    const std::string clean_path =
+        (std::filesystem::temp_directory_path() / "nq_test_clean_state.dat").string();
+    std::remove(clean_path.c_str());
+    CHECK(save_state(clean_path, node.chain(), node.mempool(), &err));
+    {
+        ChainState loaded;
+        Mempool lmp;
+        CHECK(load_state(clean_path, gen, f.auth, gen_cp, loaded, lmp, ChainStateParams{}, &err));
+        CHECK(loaded.height() == 102);
+        CHECK(loaded.tip_hash() == branch_tip);
+        CHECK(lmp.size() == 0);
+    }
+    std::remove(stale_path.c_str());
+    std::remove(clean_path.c_str());
 }
 
 void test_initial_sync(const ChainTestFixture& f) {
@@ -2788,6 +3649,20 @@ void test_initial_sync(const ChainTestFixture& f) {
     std::map<uint64_t, std::unique_ptr<P2PNode>> net;
     net[1] = std::make_unique<P2PNode>(base, Mempool{}, sync_pp, 201);
     net[2] = std::make_unique<P2PNode>(std::move(fresh), Mempool{}, sync_pp, 202);
+    // A malicious peer fills non-sync requested_blocks_ via Inv without ever
+    // answering; this must not prevent syncing from the honest peer.
+    handshake(*net[2], 999);
+    InvMsg evil;
+    evil.items.reserve(100);
+    for (size_t i = 0; i < 100; ++i) {
+        Bytes label = {'e', 'v', 'i', 'l'};
+        put_u64_le(label, i);
+        evil.items.push_back(InvItem{2, sha3_512(label)});
+    }
+    net[2]->on_message(999, encode_message(MsgType::Inv, encode_inv(evil)));
+    CHECK(net[2]->requested_block_count() > 0);
+    CHECK(net[2]->requested_block_count() <= sync_pp.max_requested_blocks_per_peer);
+    (void)net[2]->take_outbox();
     net[1]->add_peer(2);
     net[2]->add_peer(1);
     drain_net(net);
@@ -2796,6 +3671,7 @@ void test_initial_sync(const ChainTestFixture& f) {
     CHECK(net[2]->chain().utxo().size() == base.utxo().size());
     CHECK(net[2]->pending_headers() == 0);
     CHECK(net[2]->queued_header_blocks() == 0);
+    net[2]->remove_peer(999);
     CHECK(net[2]->requested_block_count() == 0);
     CHECK(net[2]->dirty());
     CHECK(net[1]->chain().height() == kHeight);
@@ -2915,7 +3791,7 @@ void test_transport_tcp(const ChainTestFixture& f) {
     Wallet w;
     w.index = 1;
     w.address = wallet_addr;
-    w.key = wallet_key;
+    w.key = std::move(wallet_key);
     UtxoInput u;
     u.outpoint = OutPoint{txid(b1.txs[0]), 0};
     u.value = 50 * kCoin;
@@ -3480,11 +4356,13 @@ int main() {
         test_chainstate_reorg(chain_fixture);
         test_chainstate_checkpoints(chain_fixture);
         test_mempool();
+        test_verified_cache_and_parallel_blocks();
         test_wallet_codec_io();
         test_wallet_build_tx();
         test_authority(chain_fixture);
         test_p2p_codec();
         test_p2p_nodes(chain_fixture);
+        test_mempool_reorg_storage(chain_fixture);
         test_initial_sync(chain_fixture);
         test_transport_framing();
         test_transport_tcp(chain_fixture);

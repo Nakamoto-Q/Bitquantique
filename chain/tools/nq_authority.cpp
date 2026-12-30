@@ -8,6 +8,7 @@
 
 #include "authority.hpp"
 #include "chainparams.hpp"
+#include "keyfile.hpp"
 #include "pqc/bytes.hpp"
 
 using namespace nq;
@@ -58,6 +59,7 @@ bool parse_u64(const std::string& s, uint64_t& out) {
 
 int main(int argc, char** argv) {
     try {
+        (void)keyfile::disable_core_dumps();
         if (argc < 2) {
             usage();
             return 2;

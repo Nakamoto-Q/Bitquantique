@@ -20,7 +20,9 @@ struct SecretBytes {
 
 struct SecretString {
     std::string s;
+    SecretString() = default;
     explicit SecretString(std::string v);
+    SecretString(const char* data, size_t size);
     SecretString(const SecretString&) = delete;
     SecretString& operator=(const SecretString&) = delete;
     ~SecretString();
@@ -43,6 +45,15 @@ bool aes256gcm_decrypt(const Bytes& key, const Bytes& nonce, const Bytes& aad,
                        const Bytes& ct_with_tag, Bytes& plain, std::string* error);
 bool aes256gcm_encrypt(const Bytes& key, const Bytes& nonce, const Bytes& aad,
                        const Bytes& plain, Bytes& ct_with_tag, std::string* error);
+// Same, reading the plaintext directly from caller memory (avoids making a
+// non-wiped plaintext copy).
+bool aes256gcm_encrypt_raw(const Bytes& key, const Bytes& nonce, const Bytes& aad,
+                           const uint8_t* plain, size_t plain_size, Bytes& ct_with_tag,
+                           std::string* error);
+
+// Best-effort process hardening: disable core dumps (secrets must not leak in
+// crash reports). Returns true if applied.
+bool disable_core_dumps();
 
 }  // namespace keyfile
 }  // namespace nq

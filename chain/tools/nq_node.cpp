@@ -38,7 +38,8 @@ void usage() {
               << "  nq_node submit-tx --datadir <dir> --tx <hex>\n"
               << "  nq_node checkpoint --datadir <dir> --file <checkpoint.json>\n"
               << "  nq_node serve --datadir <dir> --port <p> [--bind 127.0.0.1]\n"
-              << "                [--max-seconds <n>]\n"
+              << "                [--peer <host:port> ...] [--socks5 <host:port>]\n"
+              << "                [--mine --address <bqt1...|hex>] [--max-seconds <n>]\n"
               << "  nq_node connect --datadir <dir> --peer <host:port> [--peer ...]\n"
               << "                  [--socks5 <host:port>] [--max-seconds <n>]\n"
               << "  nq_node connect --datadir <dir> --peer <i2p-destination>\n"
@@ -126,8 +127,8 @@ bool load_chain(const std::string& datadir, const Project& p, ChainState& chain,
                       mempool, ChainStateParams{}, error);
 }
 
-bool mine_one(ChainState& chain, Mempool& mempool, const Bytes& addr, Block& out,
-              std::string* error) {
+bool build_template(ChainState& chain, Mempool& mempool, const Bytes& addr, Block& out,
+                    std::string* error) {
     const uint64_t height = chain.height() + 1;
     uint32_t bits = 0;
     if (!chain.next_block_bits(chain.tip_hash(), bits)) {
@@ -171,6 +172,14 @@ bool mine_one(ChainState& chain, Mempool& mempool, const Bytes& addr, Block& out
     b.txs.push_back(cb);
     for (const auto& tx : tpl.txs) b.txs.push_back(tx);
     b.header.merkle_root = compute_merkle_root(b.txs);
+    out = std::move(b);
+    return true;
+}
+
+bool mine_one(ChainState& chain, Mempool& mempool, const Bytes& addr, Block& out,
+              std::string* error) {
+    Block b;
+    if (!build_template(chain, mempool, addr, b, error)) return false;
     for (uint64_t nonce = 0; nonce < 100000000ULL; ++nonce) {
         b.header.nonce = nonce;
         if (check_pow(b.header)) {
@@ -186,6 +195,7 @@ bool mine_one(ChainState& chain, Mempool& mempool, const Bytes& addr, Block& out
 
 int main(int argc, char** argv) {
     try {
+        (void)keyfile::disable_core_dumps();
         if (argc < 2) {
             usage();
             return 2;
@@ -200,6 +210,7 @@ int main(int argc, char** argv) {
         uint64_t count = 1;
         uint64_t port = 0;
         bool port_set = false;
+        bool mine_enabled = false;
         uint64_t max_seconds = 0;
         for (int i = 2; i < argc; ++i) {
             const std::string a = argv[i];
@@ -223,7 +234,8 @@ int main(int argc, char** argv) {
                     throw std::runtime_error("bad --port");
                 }
                 port_set = true;
-            } else if (a == "--peer") peer_endpoints.push_back(need("--peer"));
+            } else if (a == "--mine") mine_enabled = true;
+            else if (a == "--peer") peer_endpoints.push_back(need("--peer"));
             else if (a == "--socks5") socks5_endpoint = need("--socks5");
             else if (a == "--i2p-sam") i2p_sam_endpoint = need("--i2p-sam");
             else if (a == "--max-seconds") {
@@ -353,6 +365,7 @@ int main(int argc, char** argv) {
                     return 1;
                 }
                 mempool.remove_for_block(b);
+                mempool.purge_invalid(chain.utxo(), chain.height());
                 if (!save_state(datadir + "/chainstate.dat", chain, mempool, &err)) {
                     std::cerr << "error: " << err << "\n";
                     return 1;
@@ -461,11 +474,110 @@ int main(int argc, char** argv) {
             std::cout << "listening=" << bind_addr << ":" << node.listening_port() << "\n";
             std::cout.flush();
             install_signal_handlers();
+
+            // Outbound peers (Tor via SOCKS5 or direct), re-dialled periodically.
+            std::string proxy_host;
+            uint16_t proxy_port = 0;
+            const bool use_proxy = !socks5_endpoint.empty();
+            if (use_proxy && !parse_endpoint(socks5_endpoint, proxy_host, proxy_port, &err)) {
+                std::cerr << "error: " << err << ": " << socks5_endpoint << "\n";
+                return 1;
+            }
+            struct PeerSlot {
+                std::string ep;
+                uint64_t id = 0;
+                uint64_t last_try_ms = 0;
+            };
+            std::vector<PeerSlot> slots;
+            for (const auto& ep : peer_endpoints) slots.push_back(PeerSlot{ep, 0, 0});
+            auto dial_peers = [&](uint64_t now_ms) {
+                for (auto& sl : slots) {
+                    if (sl.id != 0 && node.has_peer(sl.id)) continue;
+                    if (now_ms - sl.last_try_ms < 15000) continue;
+                    sl.last_try_ms = now_ms;
+                    sl.id = 0;
+                    std::string host;
+                    uint16_t peer_port = 0;
+                    if (!parse_endpoint(sl.ep, host, peer_port, &err)) {
+                        std::cerr << "[serve] peer invalide: " << sl.ep << " (" << err << ")\n";
+                        continue;
+                    }
+                    uint64_t pid = 0;
+                    bool ok = use_proxy
+                                  ? node.connect_peer_via_socks5(proxy_host, proxy_port, host,
+                                                                 peer_port, pid, &err)
+                                  : node.connect_peer(host, peer_port, pid, &err);
+                    if (ok) {
+                        sl.id = pid;
+                        std::cerr << "[serve] pair connecte: " << sl.ep << "\n";
+                    } else {
+                        std::cerr << "[serve] pair indisponible: " << sl.ep << " (" << err
+                                  << ")\n";
+                    }
+                }
+            };
+
+            // Unified miner: one writer, sliced nonce search so P2P stays responsive.
+            Bytes mine_addr;
+            if (mine_enabled) {
+                if (address_text.empty() || !decode_address(address_text, mine_addr)) {
+                    std::cerr << "error: --mine requires a valid --address\n";
+                    return 2;
+                }
+            }
+            Block cur_block;
+            bool have_tpl = false;
+            Bytes tpl_tip;
+            uint64_t next_nonce = 0;
+            const uint64_t kNonceSlice = 500;
+
             const uint64_t deadline =
                 max_seconds == 0 ? 0 : monotonic_ms() + max_seconds * 1000;
             bool save_failed = false;
             while (!g_stop) {
-                if (deadline != 0 && monotonic_ms() >= deadline) break;
+                const uint64_t now_ms = monotonic_ms();
+                if (deadline != 0 && now_ms >= deadline) break;
+                if (!slots.empty()) dial_peers(now_ms);
+
+                if (mine_enabled) {
+                    const Bytes tip = node.p2p().chain().tip_hash();
+                    if (have_tpl && tpl_tip != tip) {
+                        std::cerr << "[serve] nouvelle tete recue, template minage recycle\n";
+                        have_tpl = false;
+                    }
+                    if (!have_tpl) {
+                        if (build_template(node.p2p().chain(), node.p2p().mempool(), mine_addr,
+                                           cur_block, &err)) {
+                            have_tpl = true;
+                            tpl_tip = tip;
+                            next_nonce = 0;
+                        } else {
+                            std::cerr << "[serve] minage: " << err << "\n";
+                        }
+                    } else {
+                        for (uint64_t k = 0; k < kNonceSlice && have_tpl; ++k) {
+                            if (next_nonce >= 100000000ULL) {
+                                have_tpl = false;
+                                break;
+                            }
+                            cur_block.header.nonce = next_nonce++;
+                            if (check_pow(cur_block.header)) {
+                                Block found = cur_block;
+                                if (node.p2p().submit_block(found, &err)) {
+                                    std::cout << "[mine] block height=" << found.header.height
+                                              << " hash=" << to_hex(block_hash(found.header))
+                                              << " txs=" << found.txs.size() << "\n";
+                                    std::cout.flush();
+                                } else {
+                                    std::cerr << "[mine] bloc rejete: " << err << "\n";
+                                }
+                                have_tpl = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+
                 node.poll_once(50);
                 if (node.p2p().take_dirty()) {
                     if (!save_state(datadir + "/chainstate.dat", node.p2p().chain(),

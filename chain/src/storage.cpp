@@ -236,10 +236,9 @@ bool load_state(const std::string& path, const GenesisBlock& genesis,
             }
         }
     }
-    if (!pending.empty()) {
-        set_error(error, "mempool replay failed");
-        return false;
-    }
+    // Invalid or stale mempool entries are policy state, not consensus state:
+    // skip them instead of failing the whole chain load (e.g. after a reorg).
+    pending.clear();
 
     chain = std::move(cs);
     return true;

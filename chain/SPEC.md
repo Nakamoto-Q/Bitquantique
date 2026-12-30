@@ -229,7 +229,16 @@ Genesis message: `Exode - Bitquantique genesis - 21/12/2026 - quantum-resistant 
 
 ---
 
-## 9. References
+## 9. v2 draft (design only — not implemented, not activated)
+
+See [`SPEC_V2.md`](SPEC_V2.md): hybrid PoW + PoS finality with slashing (≥ 2/3 of
+active stake), stake bonds on the UTXO model, equivocation slashing, soft-fork
+activation replacing the 5/7 committee, and the off-consensus mining-economics
+guardrail (`tools/mining_guard/`).
+
+---
+
+## 10. References
 
 - NIST FIPS 202 (SHA-3/SHAKE), 203 (ML-KEM), 204 (ML-DSA), 205 (SLH-DSA)
 - NIST IR 8545 (HQC selection, March 2025), HQC spec v5.1 (Nov. 2026)

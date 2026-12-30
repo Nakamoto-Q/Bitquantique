@@ -40,6 +40,11 @@ Full spec: [`SPEC.md`](SPEC.md).
 | Fuzzing / static analysis | `fuzz/`, `tools/check_guards.sh` | ✅ libFuzzer 4 targets + cppcheck/clang-tidy (first 24 h campaign: 14,586,873,440 execs, 0 crash, 0 artifact; next 72 h campaign planned 28–30/12) |
 | CBMC formal verification | `formal/cbmc/` | ✅ 28 symbolic `VERIFICATION SUCCESSFUL` proofs: `monetary.cpp` (6: money range, subsidies, outputs, conservation) + `rules.cpp` (22: UTXO/fees, finality/quorum, mempool, compact target/retarget/chainwork) |
 
+**v2 (design draft, not implemented, not activated):** hybrid PoW + PoS finality with
+slashing (≥ 2/3 of active stake) replacing the 5/7 committee — see
+[`SPEC_V2.md`](SPEC_V2.md). The off-consensus mining-economics guardrail lives in
+`tools/mining_guard/` (repository root).
+
 ## Dependencies
 
 - OpenSSL **4.1.0** (ML-DSA, SLH-DSA, ML-KEM, SHA3/SHAKE) — install via your package manager or build from source

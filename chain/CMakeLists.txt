@@ -9,6 +9,16 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_compile_options(-ffile-prefix-map=${CMAKE_SOURCE_DIR}=.)
 add_compile_options(-fdebug-prefix-map=${CMAKE_SOURCE_DIR}=.)
 
+# Hardening: stack protector everywhere, FORTIFY in optimized builds.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag("-fstack-protector-strong" NQ_HAS_STACK_PROTECTOR)
+if(NQ_HAS_STACK_PROTECTOR)
+    add_compile_options(-fstack-protector-strong)
+endif()
+if(NOT APPLE AND CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo|MinSizeRel)$")
+    add_compile_definitions(_FORTIFY_SOURCE=2)
+endif()
+
 find_package(OpenSSL 4.0 REQUIRED)
 find_package(Threads REQUIRED)
 find_library(OQS_LIBRARY NAMES oqs REQUIRED)
@@ -43,6 +53,7 @@ add_library(nqcore
     src/p2p.cpp
     src/storage.cpp
     src/transport.cpp
+    src/verified_cache.cpp
 )
 target_include_directories(nqcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(nqcore PUBLIC OpenSSL::Crypto ${OQS_LIBRARY} randomx Threads::Threads)
@@ -83,6 +94,13 @@ if(NQ_BUILD_FUZZERS)
                                -fno-omit-frame-pointer)
         target_link_options(${fuzz_target} PRIVATE -fsanitize=fuzzer,address,undefined)
     endforeach()
+    add_executable(fuzz_p2p_state fuzz/fuzz_p2p_state.cpp)
+    target_link_libraries(fuzz_p2p_state PRIVATE nqcore)
+    target_compile_options(fuzz_p2p_state PRIVATE -fsanitize=fuzzer,address,undefined
+                           -fno-omit-frame-pointer)
+    target_link_options(fuzz_p2p_state PRIVATE -fsanitize=fuzzer,address,undefined)
+    target_compile_definitions(fuzz_p2p_state PRIVATE
+                               NQ_CHAIN_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     add_executable(nq_fuzz_sig2_seed fuzz/gen_fuzz_sig2_seed.cpp)
     target_link_libraries(nq_fuzz_sig2_seed PRIVATE nqcore)
     target_compile_options(nq_fuzz_sig2_seed PRIVATE -fsanitize=address,undefined

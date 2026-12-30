@@ -32,6 +32,7 @@ struct BlockIndexEntry {
     uint64_t height = 0;
     Bytes chainwork;  // 32-byte big-endian cumulative work
     BlockUndo undo;   // journal to disconnect this block from its branch UTXO
+    size_t serialized_size = 0;  // cached serialize_block(block).size() for relay bounds
 };
 
 // In-memory chain state anchored on the signed genesis checkpoint (Exode):
@@ -80,6 +81,13 @@ class ChainState {
     // Rejected if it conflicts with the last finalized checkpoint or with the
     // active chain; future checkpoints are stored and enforced block by block.
     bool add_checkpoint(const SignedCheckpoint& checkpoint, std::string* error = nullptr);
+
+    // Same, reporting whether the checkpoint was actually added, already known
+    // (unchanged) or invalid/rejected, so callers can avoid redundant
+    // verification, dirty flags and disk writes on replays.
+    enum class CheckpointStatus { Added, Unchanged, InvalidSignature, Rejected };
+    CheckpointStatus try_add_checkpoint(const SignedCheckpoint& checkpoint,
+                                        std::string* error = nullptr);
 
   private:
     bool ancestor_timestamp(const Bytes& hash, uint64_t height, uint64_t target_height,

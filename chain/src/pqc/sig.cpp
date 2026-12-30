@@ -1,16 +1,37 @@
 #include "sig.hpp"
 
+#include <openssl/crypto.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 
 namespace nq {
+
+static_assert(!std::is_copy_constructible_v<HybridSigningKey>);
+static_assert(!std::is_copy_assignable_v<HybridSigningKey>);
+static_assert(std::is_move_constructible_v<HybridSigningKey>);
+static_assert(std::is_move_assignable_v<HybridSigningKey>);
+
 namespace {
 
 constexpr const char* kMlDsaAlg = "ML-DSA-87";
 constexpr const char* kSlhDsaAlg = "SLH-DSA-SHAKE-256s";
+
+void wipe_secret_bytes(Bytes& b) {
+    if (!b.empty()) OPENSSL_cleanse(b.data(), b.size());
+    b.clear();
+    Bytes().swap(b);
+}
+
+struct SecretGuard {
+    Bytes& b;
+    ~SecretGuard() {
+        if (!b.empty()) OPENSSL_cleanse(b.data(), b.size());
+    }
+};
 
 struct Pkey {
     EVP_PKEY* p = nullptr;
@@ -67,7 +88,10 @@ Bytes get_raw_private(const EVP_PKEY* pkey) {
     size_t len = 0;
     if (EVP_PKEY_get_raw_private_key(pkey, nullptr, &len) != 1) fail("get_raw_private_key(size)");
     Bytes out(len);
-    if (EVP_PKEY_get_raw_private_key(pkey, out.data(), &len) != 1) fail("get_raw_private_key");
+    if (EVP_PKEY_get_raw_private_key(pkey, out.data(), &len) != 1) {
+        if (!out.empty()) OPENSSL_cleanse(out.data(), out.size());
+        fail("get_raw_private_key");
+    }
     out.resize(len);
     return out;
 }
@@ -109,6 +133,32 @@ bool verify_with(const EVP_PKEY* pkey, const Bytes& message, const uint8_t* sig,
 
 }  // namespace
 
+HybridSigningKey::~HybridSigningKey() {
+    wipe_secret_bytes(ml_sk);
+    wipe_secret_bytes(slh_sk);
+}
+
+HybridSigningKey::HybridSigningKey(HybridSigningKey&& other) noexcept
+    : pk(std::move(other.pk)),
+      ml_sk(std::move(other.ml_sk)),
+      slh_sk(std::move(other.slh_sk)) {
+    if (!other.ml_sk.empty()) wipe_secret_bytes(other.ml_sk);
+    if (!other.slh_sk.empty()) wipe_secret_bytes(other.slh_sk);
+}
+
+HybridSigningKey& HybridSigningKey::operator=(HybridSigningKey&& other) noexcept {
+    if (this != &other) {
+        wipe_secret_bytes(ml_sk);
+        wipe_secret_bytes(slh_sk);
+        pk = std::move(other.pk);
+        ml_sk = std::move(other.ml_sk);
+        slh_sk = std::move(other.slh_sk);
+        if (!other.ml_sk.empty()) wipe_secret_bytes(other.ml_sk);
+        if (!other.slh_sk.empty()) wipe_secret_bytes(other.slh_sk);
+    }
+    return *this;
+}
+
 HybridSigningKey hybrid_keygen() {
     Pkey ml = generate_key(kMlDsaAlg);
     Pkey slh = generate_key(kSlhDsaAlg);
@@ -116,7 +166,9 @@ HybridSigningKey hybrid_keygen() {
     Bytes ml_pk = get_raw_public(ml.p);
     Bytes slh_pk = get_raw_public(slh.p);
     Bytes ml_sk = get_raw_private(ml.p);
+    SecretGuard ml_guard{ml_sk};
     Bytes slh_sk = get_raw_private(slh.p);
+    SecretGuard slh_guard{slh_sk};
 
     if (ml_pk.size() != kMlDsaPublicKeySize) throw std::runtime_error("unexpected ML-DSA pk size");
     if (slh_pk.size() != kSlhDsaPublicKeySize) throw std::runtime_error("unexpected SLH-DSA pk size");

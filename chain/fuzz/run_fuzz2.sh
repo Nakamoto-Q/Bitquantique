@@ -4,21 +4,22 @@
 # with valid signature + mutations), optionally accompanied by the fast targets
 # p2p/tx/block (reusing the Fuzzing-1 corpora in build-fuzz2/corpus/).
 #
-# Default configuration (recommended mix: 18 fast + 6 sig2 = 24 workers):
-#   fuzz_p2p=6  fuzz_tx=6  fuzz_block=6  fuzz_sig2=6
+# Default configuration (recommended mix: 18 fast + 6 sig2 + 1 state = 25 workers):
+#   fuzz_p2p=6  fuzz_tx=6  fuzz_block=6  fuzz_sig2=6  fuzz_p2p_state=1
 #
 # Alternate config (fuzz_sig2 alone, 24 workers):
 #   FUZZ2_P2P_WORKERS=0 FUZZ2_TX_WORKERS=0 FUZZ2_BLOCK_WORKERS=0 \
-#   FUZZ2_SIG2_WORKERS=24 ./fuzz/run_fuzz2.sh
+#   FUZZ2_STATE_WORKERS=0 FUZZ2_SIG2_WORKERS=24 ./fuzz/run_fuzz2.sh
 #
 # Alternate config (4 full targets, 6 workers/target = 24 workers):
-#   FUZZ2_SIG2_WORKERS=6 ./fuzz/run_fuzz2.sh
+#   FUZZ2_STATE_WORKERS=0 FUZZ2_SIG2_WORKERS=6 ./fuzz/run_fuzz2.sh
 #
 # Variables:
 #   FUZZ_DURATION=172800   duration in seconds (48 h by default; 86400 = 24 h)
 #   FUZZ_REFRESH=5         dashboard refresh (s)
 #   FUZZ_BUILD=<dir>       build directory (default: <chain>/build-fuzz2)
-#   FUZZ2_P2P_WORKERS / FUZZ2_TX_WORKERS / FUZZ2_BLOCK_WORKERS / FUZZ2_SIG2_WORKERS
+#   FUZZ2_P2P_WORKERS / FUZZ2_TX_WORKERS / FUZZ2_BLOCK_WORKERS / FUZZ2_SIG2_WORKERS /
+#   FUZZ2_STATE_WORKERS
 #
 # Do not modify the Fuzzing-1 files (run_24h.sh, build-fuzz/): campaign
 # finished, kept for audit. During the campaign: do not rebuild
@@ -34,6 +35,7 @@ W_P2P="${FUZZ2_P2P_WORKERS:-6}"
 W_TX="${FUZZ2_TX_WORKERS:-6}"
 W_BLOCK="${FUZZ2_BLOCK_WORKERS:-6}"
 W_SIG2="${FUZZ2_SIG2_WORKERS:-6}"
+W_STATE="${FUZZ2_STATE_WORKERS:-1}"
 
 TARGETS=""
 add_target() {
@@ -43,6 +45,7 @@ add_target fuzz_p2p "$W_P2P"
 add_target fuzz_tx "$W_TX"
 add_target fuzz_block "$W_BLOCK"
 add_target fuzz_sig2 "$W_SIG2"
+add_target fuzz_p2p_state "$W_STATE"
 TARGETS="${TARGETS# }"
 if [ -z "$TARGETS" ]; then echo "No workers (empty config)" >&2; exit 2; fi
 
@@ -52,13 +55,25 @@ workers_for() {
     fuzz_tx) echo "$W_TX" ;;
     fuzz_block) echo "$W_BLOCK" ;;
     fuzz_sig2) echo "$W_SIG2" ;;
+    fuzz_p2p_state) echo "$W_STATE" ;;
     *) echo 0 ;;
   esac
 }
 
-TOTAL_TASKS=$((W_P2P + W_TX + W_BLOCK + W_SIG2))
+max_len_for() {
+  case "$1" in
+    fuzz_sig2) echo 65536 ;;
+    *) echo 1048576 ;;
+  esac
+}
+
+TOTAL_TASKS=$((W_P2P + W_TX + W_BLOCK + W_SIG2 + W_STATE))
 STAMP=$(date +%Y%m%d_%H%M%S)
-if [ "$DURATION" -ge 172800 ] 2>/dev/null; then
+if [ "$DURATION" -ge 259200 ] 2>/dev/null; then
+  LABEL="fuzz72h"
+  REPORT_NAME="RAPPORT_FUZZING_2_72H.txt"
+  SNAP_NAME="RAPPORT_FUZZING_2_24H.txt"
+elif [ "$DURATION" -ge 172800 ] 2>/dev/null; then
   LABEL="fuzz48h"
   REPORT_NAME="RAPPORT_FUZZING_2_48H.txt"
   SNAP_NAME="RAPPORT_FUZZING_2_24H.txt"
@@ -82,10 +97,22 @@ REPORT="$RUN/$REPORT_NAME"
 SNAPSHOT="$RUN/$SNAP_NAME"
 mkdir -p "$LOGS" "$ART" "$PIDS" "$STATUS_DIR" "$CORPUS"
 
+# Integrate the fuzz_p2p seeds into the campaign corpus (idempotent copy).
+SEED_DIR="$ROOT/fuzz/seeds/fuzz_p2p"
+if [ -d "$SEED_DIR" ]; then
+  SEED_COUNT=0
+  for seed in "$SEED_DIR"/*; do
+    [ -f "$seed" ] || continue
+    if cp -f "$seed" "$CORPUS/fuzz_p2p/"; then SEED_COUNT=$((SEED_COUNT + 1)); fi
+  done
+  printf 'Seeds integrated into corpus: %d (%s -> %s/fuzz_p2p)\n' \
+    "$SEED_COUNT" "$SEED_DIR" "$CORPUS" | tee -a "$JOURNAL"
+fi
+
 printf '=== FUZZING-2 NAKAMOTO-Q (BQT) — build then start — duration %ss — %d tasks ===\n' \
   "$DURATION" "$TOTAL_TASKS" | tee -a "$JOURNAL"
-printf 'Worker plan: p2p=%s tx=%s block=%s sig2=%s | build=%s\n' \
-  "$W_P2P" "$W_TX" "$W_BLOCK" "$W_SIG2" "$BUILD" | tee -a "$JOURNAL"
+printf 'Worker plan: p2p=%s tx=%s block=%s sig2=%s state=%s | build=%s\n' \
+  "$W_P2P" "$W_TX" "$W_BLOCK" "$W_SIG2" "$W_STATE" "$BUILD" | tee -a "$JOURNAL"
 
 echo "== disposable build ($BUILD) =="
 if ! cmake -S "$ROOT" -B "$BUILD" -DCMAKE_CXX_COMPILER="$CXX" \
@@ -98,17 +125,18 @@ fi
 
 START=$(date +%s)
 START_HUMAN=$(date '+%Y-%m-%d %H:%M:%S')
-printf '=== FUZZING-2 effective start %s — duration %ss — %d tasks (p2p=%s tx=%s block=%s sig2=%s) ===\n' \
-  "$START_HUMAN" "$DURATION" "$TOTAL_TASKS" "$W_P2P" "$W_TX" "$W_BLOCK" "$W_SIG2" | tee -a "$JOURNAL"
+printf '=== FUZZING-2 effective start %s — duration %ss — %d tasks (p2p=%s tx=%s block=%s sig2=%s state=%s) ===\n' \
+  "$START_HUMAN" "$DURATION" "$TOTAL_TASKS" "$W_P2P" "$W_TX" "$W_BLOCK" "$W_SIG2" "$W_STATE" | tee -a "$JOURNAL"
 
 for t in $TARGETS; do
   mkdir -p "$CORPUS/$t" "$ART/$t"
+  max_len=$(max_len_for "$t")
   wmax=$(workers_for "$t")
   w=1
   while [ "$w" -le "$wmax" ]; do
     (
       "$BUILD/$t" "$CORPUS/$t" \
-        -max_total_time="$DURATION" -max_len=65536 -rss_limit_mb=2048 \
+        -max_total_time="$DURATION" -max_len="$max_len" -rss_limit_mb=2048 \
         -timeout=10 -print_final_stats=1 \
         -artifact_prefix="$ART/$t/" >"$LOGS/$t.$w.log" 2>&1
       rc=$?
@@ -219,8 +247,8 @@ draw_dashboard() {
   printf '=== FUZZING-2 NAKAMOTO-Q / BQT — live journal (local, no network) ===\n'
   printf 'Start %s | elapsed %ss | remaining %ss | progress %d%%\n' \
     "$START_HUMAN" "$elapsed" "$left" "$pct"
-  printf 'Tasks: %d (p2p=%s tx=%s block=%s sig2=%s) | Journal: %s\n' \
-    "$TOTAL_TASKS" "$W_P2P" "$W_TX" "$W_BLOCK" "$W_SIG2" "$JOURNAL"
+  printf 'Tasks: %d (p2p=%s tx=%s block=%s sig2=%s state=%s) | Journal: %s\n' \
+    "$TOTAL_TASKS" "$W_P2P" "$W_TX" "$W_BLOCK" "$W_SIG2" "$W_STATE" "$JOURNAL"
   printf 'Final report: %s\n\n' "$REPORT"
   printf '%-10s %-18s %8s %11s %10s %9s %10s %9s\n' \
     "TARGET" "WORKERS (done/run/cr)" "EXECS" "EXEC/S" "CORPUS" "ARTIFACTS" "REMAINING" "DURATION"
@@ -268,7 +296,7 @@ write_report() {
     echo "Requested duration  : ${DURATION}s"
     echo "Elapsed duration    : ${ACTUAL}s"
     echo "Mode                : local only (no network)"
-    echo "Worker plan         : p2p=$W_P2P tx=$W_TX block=$W_BLOCK sig2=$W_SIG2 (total $TOTAL_TASKS)"
+    echo "Worker plan         : p2p=$W_P2P tx=$W_TX block=$W_BLOCK sig2=$W_SIG2 state=$W_STATE (total $TOTAL_TASKS)"
     echo "Interrupted         : $([ "$INTERRUPTED" = "1" ] && echo YES || echo NO)"
     echo "Targets             : $TARGETS"
     echo "Disposable build    : $BUILD"

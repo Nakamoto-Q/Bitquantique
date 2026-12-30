@@ -122,6 +122,7 @@ bool ChainState::init(const GenesisBlock& genesis, const AuthoritySet& authoriti
     ge.hash = st.genesis_.block_id;
     ge.height = kGenesisHeight;
     ge.chainwork = st.tip_chainwork_;
+    ge.serialized_size = serialize_block(ge.block).size();
     st.index_.emplace(ge.hash, std::move(ge));
 
     st.checkpoints_[kGenesisHeight] = genesis_checkpoint;
@@ -332,6 +333,48 @@ bool ChainState::accept_block(const Block& block, std::string* error) {
         }
     }
 
+    const Bytes cw = add_chainwork(parent.chainwork, block_work(h.bits));
+    const bool switch_chain =
+        (fork_height == tip_height_) || compare_be32(cw, tip_chainwork_) > 0;
+
+    // Finality: a switch (especially a reorg to a shorter branch with more
+    // chainwork) must never drop a known checkpoint of height <= max(old tip,
+    // new tip). Side candidates below a checkpoint may be stored, but they can
+    // never become active without containing that checkpoint.
+    if (switch_chain) {
+        const uint64_t required_height = std::max(tip_height_, expected_height);
+        for (const auto& [cp_height, cp] : checkpoints_) {
+            if (cp_height > required_height) continue;
+            if (cp_height > expected_height) {
+                set_error(error, "block contradicts checkpoint");
+                return false;
+            }
+            if (cp_height <= fork_height) {
+                Bytes active_at;
+                if (!active_hash(cp_height, active_at) || active_at != cp.block_hash) {
+                    set_error(error, "block contradicts checkpoint");
+                    return false;
+                }
+            } else {
+                bool found = false;
+                for (const auto& item : branch) {
+                    if (item.block->header.height == cp_height) {
+                        found = true;
+                        if (item.hash != cp.block_hash) {
+                            set_error(error, "block contradicts checkpoint");
+                            return false;
+                        }
+                        break;
+                    }
+                }
+                if (!found) {
+                    set_error(error, "block contradicts checkpoint");
+                    return false;
+                }
+            }
+        }
+    }
+
     // UTXO context: rollback the active chain to the fork, then replay the branch.
     UtxoSet work = utxo_;
     std::string err;
@@ -353,16 +396,13 @@ bool ChainState::accept_block(const Block& block, std::string* error) {
         undos.push_back(std::move(u));
     }
 
-    const Bytes cw = add_chainwork(parent.chainwork, block_work(h.bits));
-    const bool switch_chain =
-        (fork_height == tip_height_) || compare_be32(cw, tip_chainwork_) > 0;
-
     BlockIndexEntry entry;
     entry.block = block;
     entry.hash = hash;
     entry.height = expected_height;
     entry.chainwork = cw;
     entry.undo = std::move(undos.back());
+    entry.serialized_size = serialize_block(block).size();
     index_.emplace(hash, std::move(entry));
 
     if (switch_chain) {
@@ -377,33 +417,63 @@ bool ChainState::accept_block(const Block& block, std::string* error) {
 }
 
 bool ChainState::add_checkpoint(const SignedCheckpoint& checkpoint, std::string* error) {
+    const CheckpointStatus status = try_add_checkpoint(checkpoint, error);
+    return status == CheckpointStatus::Added || status == CheckpointStatus::Unchanged;
+}
+
+ChainState::CheckpointStatus ChainState::try_add_checkpoint(const SignedCheckpoint& checkpoint,
+                                                            std::string* error) {
     if (!initialized_) {
         set_error(error, "chain state not initialized");
-        return false;
+        return CheckpointStatus::Rejected;
     }
     if (checkpoint.height % params_.checkpoint_interval != 0) {
         set_error(error, "checkpoint height must be a multiple of the checkpoint interval");
-        return false;
+        return CheckpointStatus::Rejected;
+    }
+    auto existing = checkpoints_.find(checkpoint.height);
+    if (existing != checkpoints_.end() &&
+        existing->second.block_hash == checkpoint.block_hash) {
+        const SignedCheckpoint& known = existing->second;
+        bool identical = known.signatures.size() == checkpoint.signatures.size();
+        if (identical) {
+            for (size_t i = 0; i < known.signatures.size(); ++i) {
+                const CheckpointSig& a = known.signatures[i];
+                const CheckpointSig& b = checkpoint.signatures[i];
+                if (a.signer_index != b.signer_index || a.signature != b.signature) {
+                    identical = false;
+                    break;
+                }
+            }
+        }
+        if (identical) return CheckpointStatus::Unchanged;
+        // Same height/hash but different signature bytes: only reject tampered
+        // signatures; a valid alternative signature set is still unchanged.
+        if (!verify_checkpoint(authorities_, checkpoint)) {
+            set_error(error, "invalid checkpoint signatures");
+            return CheckpointStatus::InvalidSignature;
+        }
+        return CheckpointStatus::Unchanged;
     }
     if (!checkpoint_transition_allowed(&last_checkpoint_, checkpoint)) {
         set_error(error, "checkpoint conflicts with last finalized");
-        return false;
+        return CheckpointStatus::Rejected;
     }
     if (!verify_checkpoint(authorities_, checkpoint)) {
         set_error(error, "invalid checkpoint signatures");
-        return false;
+        return CheckpointStatus::InvalidSignature;
     }
     if (checkpoint.height <= tip_height_) {
         Bytes active_at;
         if (!active_hash(checkpoint.height, active_at) ||
             active_at != checkpoint.block_hash) {
             set_error(error, "checkpoint contradicts active chain");
-            return false;
+            return CheckpointStatus::Rejected;
         }
     }
     checkpoints_[checkpoint.height] = checkpoint;
     last_checkpoint_ = checkpoint;
-    return true;
+    return CheckpointStatus::Added;
 }
 
 }  // namespace nq

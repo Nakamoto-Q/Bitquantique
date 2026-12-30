@@ -66,6 +66,12 @@ class Mempool {
     // Returns the number of removed entries. Call after the block is connected.
     size_t remove_for_block(const Block& block);
 
+    // Revalidates entries against `utxo`/`tip_height` after a reorg (or when
+    // loading untrusted policy state): removes entries with missing inputs,
+    // immature coinbase inputs or zero-value parent outputs, plus descendants.
+    // Returns the number of removed entries.
+    size_t purge_invalid(const UtxoSet& utxo, uint64_t tip_height);
+
     // Greedy selection by fee rate with parent-before-child ordering, skipping
     // transactions whose inputs are not in `utxo` (or selected outputs) or that
     // do not fit in `max_bytes` (budget for transactions only).

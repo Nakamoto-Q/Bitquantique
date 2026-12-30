@@ -1,5 +1,11 @@
 #include "utxo.hpp"
 
+#include <algorithm>
+#include <atomic>
+#include <thread>
+#include <utility>
+#include <vector>
+
 #include "monetary.hpp"
 #include "rules.hpp"
 
@@ -18,6 +24,63 @@ bool sum_outputs(const Transaction& tx, int64_t& total) {
     return true;
 }
 
+struct VerifyTask {
+    const Transaction* tx = nullptr;
+    size_t input_index = 0;
+    Bytes prevout_address;
+    Bytes wtxid;
+};
+
+bool verify_tasks(std::vector<VerifyTask>& tasks) {
+    if (tasks.empty()) return true;
+    const auto verify_one = [](const VerifyTask& t) -> bool {
+        try {
+            return verify_input_cached(*t.tx, t.input_index, t.prevout_address, &t.wtxid);
+        } catch (const std::exception&) {
+            return false;
+        }
+    };
+    unsigned hw = std::thread::hardware_concurrency();
+    size_t threads = hw == 0 ? 1 : static_cast<size_t>(hw);
+    threads = std::min(threads, tasks.size());
+    threads = std::min<size_t>(threads, 32);
+    if (threads <= 1) {
+        for (const auto& t : tasks) {
+            if (!verify_one(t)) return false;
+        }
+        return true;
+    }
+    std::atomic<size_t> next{0};
+    std::atomic<bool> ok{true};
+    auto worker = [&]() {
+        while (ok.load(std::memory_order_relaxed)) {
+            const size_t idx = next.fetch_add(1, std::memory_order_relaxed);
+            if (idx >= tasks.size()) return;
+            if (!verify_one(tasks[idx])) {
+                ok.store(false, std::memory_order_relaxed);
+                return;
+            }
+        }
+    };
+    std::vector<std::thread> pool;
+    pool.reserve(threads);
+    for (size_t i = 0; i < threads; ++i) {
+        try {
+            pool.emplace_back(worker);
+        } catch (const std::exception&) {
+            break;
+        }
+    }
+    if (pool.empty()) {
+        for (const auto& t : tasks) {
+            if (!verify_one(t)) return false;
+        }
+        return true;
+    }
+    for (auto& th : pool) th.join();
+    return ok.load();
+}
+
 bool connect_block_impl(const Block& block, UtxoSet& utxo, BlockUndo* undo,
                         std::string* error) {
     if (!validate_block_structure(block, block.header.height, block.header.prev_hash, error)) {
@@ -25,12 +88,16 @@ bool connect_block_impl(const Block& block, UtxoSet& utxo, BlockUndo* undo,
     }
     const uint64_t height = block.header.height;
     UtxoSet work = utxo;
+    BlockUndo local_undo;
+    BlockUndo* journal = undo == nullptr ? nullptr : &local_undo;
     int64_t total_fees = 0;
+    std::vector<VerifyTask> tasks;
 
     // Non-coinbase transactions (index 0 is the coinbase).
     for (size_t i = 1; i < block.txs.size(); ++i) {
         const Transaction& tx = block.txs[i];
         const Bytes id = txid(tx);
+        const Bytes wid = wtxid(tx);
         int64_t sum_in = 0;
 
         for (size_t j = 0; j < tx.inputs.size(); ++j) {
@@ -45,16 +112,19 @@ bool connect_block_impl(const Block& block, UtxoSet& utxo, BlockUndo* undo,
                 set_error(error, "coinbase input not mature");
                 return false;
             }
-            if (!verify_input(tx, j, prev->address)) {
-                set_error(error, "invalid input signature");
-                return false;
-            }
-            if (!add_money_checked(sum_in, prev->value, sum_in)) {
+            const Utxo spent = *prev;
+            work.spend(op);
+            VerifyTask task;
+            task.tx = &tx;
+            task.input_index = j;
+            task.prevout_address = spent.address;
+            task.wtxid = wid;
+            tasks.push_back(std::move(task));
+            if (!add_money_checked(sum_in, spent.value, sum_in)) {
                 set_error(error, "input sum overflow");
                 return false;
             }
-            if (undo != nullptr) undo->ops.push_back(UndoOp{true, op, *prev});
-            work.spend(op);
+            if (journal != nullptr) journal->ops.push_back(UndoOp{true, op, spent});
         }
 
         int64_t sum_out = 0;
@@ -84,7 +154,7 @@ bool connect_block_impl(const Block& block, UtxoSet& utxo, BlockUndo* undo,
                 set_error(error, "duplicate output outpoint");
                 return false;
             }
-            if (undo != nullptr) undo->ops.push_back(UndoOp{false, outpoint, Utxo{}});
+            if (journal != nullptr) journal->ops.push_back(UndoOp{false, outpoint, Utxo{}});
         }
     }
 
@@ -113,10 +183,15 @@ bool connect_block_impl(const Block& block, UtxoSet& utxo, BlockUndo* undo,
             set_error(error, "duplicate coinbase outpoint");
             return false;
         }
-        if (undo != nullptr) undo->ops.push_back(UndoOp{false, outpoint, Utxo{}});
+        if (journal != nullptr) journal->ops.push_back(UndoOp{false, outpoint, Utxo{}});
     }
 
+    if (!verify_tasks(tasks)) {
+        set_error(error, "invalid input signature");
+        return false;
+    }
     utxo = std::move(work);
+    if (undo != nullptr) *undo = std::move(local_undo);
     return true;
 }
 

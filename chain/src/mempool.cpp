@@ -178,8 +178,9 @@ bool Mempool::add(const Transaction& tx, const UtxoSet& utxo, uint64_t tip_heigh
         return false;
     }
 
+    const Bytes wid = wtxid(tx);
     for (size_t j = 0; j < tx.inputs.size(); ++j) {
-        if (!verify_input(tx, j, prev_addrs[j])) {
+        if (!verify_input_cached(tx, j, prev_addrs[j], &wid)) {
             set_error(error, "invalid input signature");
             return false;
         }
@@ -294,6 +295,50 @@ size_t Mempool::remove_for_block(const Block& block) {
     }
     rebuild_indexes();
     return removed.size();
+}
+
+size_t Mempool::purge_invalid(const UtxoSet& utxo, uint64_t tip_height) {
+    size_t removed = 0;
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        std::vector<Bytes> invalid;
+        for (const auto& [id, entry] : entries_) {
+            bool valid = true;
+            for (const auto& in : entry.tx.inputs) {
+                OutPoint op{in.prev_txid, in.prev_vout};
+                const Utxo* prev = utxo.get(op);
+                if (prev != nullptr) {
+                    if (prev->coinbase &&
+                        tip_height <
+                            prev->height + static_cast<uint64_t>(kCoinbaseMaturity)) {
+                        valid = false;
+                        break;
+                    }
+                    continue;
+                }
+                auto pit = entries_.find(in.prev_txid);
+                if (pit == entries_.end() ||
+                    in.prev_vout >= pit->second.tx.outputs.size() ||
+                    pit->second.tx.outputs[in.prev_vout].value <= 0) {
+                    valid = false;
+                    break;
+                }
+            }
+            if (!valid) invalid.push_back(id);
+        }
+        for (const auto& id : invalid) {
+            if (entries_.find(id) == entries_.end()) continue;
+            const size_t before = entries_.size();
+            evict_with_descendants(id);
+            if (entries_.size() < before) {
+                removed += before - entries_.size();
+                changed = true;
+            }
+        }
+        if (changed) rebuild_indexes();
+    }
+    return removed;
 }
 
 bool Mempool::select_for_block(const UtxoSet& utxo, uint64_t tip_height, uint64_t max_bytes,

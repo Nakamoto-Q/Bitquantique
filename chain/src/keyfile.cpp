@@ -7,6 +7,11 @@
 #include <cctype>
 #include <fstream>
 #include <sstream>
+#include <sys/resource.h>
+
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 
 namespace nq {
 namespace keyfile {
@@ -31,8 +36,22 @@ SecretBytes::~SecretBytes() {
 
 SecretString::SecretString(std::string v) : s(std::move(v)) {}
 
+SecretString::SecretString(const char* data, size_t size) : s(data, size) {}
+
 SecretString::~SecretString() {
     if (!s.empty()) OPENSSL_cleanse(s.data(), s.size());
+}
+
+bool disable_core_dumps() {
+    bool ok = true;
+    struct rlimit lim;
+    lim.rlim_cur = 0;
+    lim.rlim_max = 0;
+    if (setrlimit(RLIMIT_CORE, &lim) != 0) ok = false;
+#ifdef __linux__
+    if (prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0) ok = false;
+#endif
+    return ok;
 }
 
 bool read_file(const std::string& path, std::string& out) {
@@ -287,15 +306,21 @@ bool aes256gcm_decrypt(const Bytes& key, const Bytes& nonce, const Bytes& aad,
     EVP_CIPHER_CTX_free(ctx);
     if (!ok) {
         set_error(error, "decryption failed (wrong passphrase or corrupted wallet)");
+        if (!plain.empty()) OPENSSL_cleanse(plain.data(), plain.size());
         plain.clear();
     }
     return ok;
 }
 
-bool aes256gcm_encrypt(const Bytes& key, const Bytes& nonce, const Bytes& aad,
-                       const Bytes& plain, Bytes& ct_with_tag, std::string* error) {
+bool aes256gcm_encrypt_raw(const Bytes& key, const Bytes& nonce, const Bytes& aad,
+                           const uint8_t* plain, size_t plain_size, Bytes& ct_with_tag,
+                           std::string* error) {
     if (key.size() != 32 || nonce.size() != 12) {
         set_error(error, "invalid cipher parameters");
+        return false;
+    }
+    if (plain == nullptr && plain_size != 0) {
+        set_error(error, "invalid plaintext");
         return false;
     }
     EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
@@ -303,7 +328,7 @@ bool aes256gcm_encrypt(const Bytes& key, const Bytes& nonce, const Bytes& aad,
         set_error(error, "cipher init failed");
         return false;
     }
-    ct_with_tag.assign(plain.size() + 16, 0);
+    ct_with_tag.assign(plain_size + 16, 0);
     bool ok = false;
     int len = 0;
     do {
@@ -318,18 +343,18 @@ bool aes256gcm_encrypt(const Bytes& key, const Bytes& nonce, const Bytes& aad,
             break;
         }
         int out_len = 0;
-        if (!plain.empty() &&
-            EVP_EncryptUpdate(ctx, ct_with_tag.data(), &out_len, plain.data(),
-                              static_cast<int>(plain.size())) != 1) {
+        if (plain_size != 0 &&
+            EVP_EncryptUpdate(ctx, ct_with_tag.data(), &out_len, plain,
+                              static_cast<int>(plain_size)) != 1) {
             break;
         }
         int final_len = 0;
         if (EVP_EncryptFinal_ex(ctx, ct_with_tag.data() + out_len, &final_len) != 1) break;
         if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, 16,
-                                ct_with_tag.data() + plain.size()) != 1) {
+                                ct_with_tag.data() + plain_size) != 1) {
             break;
         }
-        ct_with_tag.resize(plain.size() + 16);
+        ct_with_tag.resize(plain_size + 16);
         ok = true;
     } while (false);
     EVP_CIPHER_CTX_free(ctx);
@@ -338,6 +363,12 @@ bool aes256gcm_encrypt(const Bytes& key, const Bytes& nonce, const Bytes& aad,
         ct_with_tag.clear();
     }
     return ok;
+}
+
+bool aes256gcm_encrypt(const Bytes& key, const Bytes& nonce, const Bytes& aad,
+                       const Bytes& plain, Bytes& ct_with_tag, std::string* error) {
+    return aes256gcm_encrypt_raw(key, nonce, aad, plain.data(), plain.size(), ct_with_tag,
+                                 error);
 }
 
 }  // namespace keyfile

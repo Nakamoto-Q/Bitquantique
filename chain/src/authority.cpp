@@ -1,8 +1,11 @@
 #include "authority.hpp"
 
+#include <openssl/crypto.h>
+
 #include <map>
 #include <set>
 #include <sstream>
+#include <string_view>
 #include <utility>
 
 #include "chainparams.hpp"
@@ -18,6 +21,29 @@ void set_error(std::string* error, const std::string& msg) {
     if (error != nullptr) *error = msg;
 }
 
+struct WipeString {
+    std::string s;
+    ~WipeString() {
+        if (!s.empty()) OPENSSL_cleanse(s.data(), s.size());
+    }
+};
+
+void replace_wiped(Bytes& target, Bytes&& value) {
+    if (!target.empty()) OPENSSL_cleanse(target.data(), target.size());
+    target = std::move(value);
+}
+
+std::string_view trim_view(std::string_view v) {
+    auto is_ws = [](char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+    };
+    size_t begin = 0;
+    size_t end = v.size();
+    while (begin < end && is_ws(v[begin])) ++begin;
+    while (end > begin && is_ws(v[end - 1])) --end;
+    return v.substr(begin, end - begin);
+}
+
 }  // namespace
 
 Bytes authority_id_from_public_key(const Bytes& pk) {
@@ -31,30 +57,89 @@ Bytes authority_id_from_public_key(const Bytes& pk) {
 }
 
 bool load_plain_authority(const std::string& text, AuthorityKey& out, std::string* error) {
-    std::map<std::string, std::string> kv;
-    keyfile::parse_kv(text, kv);
-    auto get = [&](const char* key, std::string& v) -> bool {
-        auto it = kv.find(key);
-        if (it == kv.end() || it->second.empty()) {
-            set_error(error, std::string("missing ") + key);
-            return false;
+    Bytes id, pk, ml, slh;
+    struct WipeBytes {
+        Bytes& b;
+        ~WipeBytes() {
+            if (!b.empty()) OPENSSL_cleanse(b.data(), b.size());
         }
-        v = it->second;
-        return true;
     };
-    std::string id_hex, pk_hex, ml_hex, slh_hex;
-    if (!get("authority_id", id_hex) || !get("public_key", pk_hex) ||
-        !get("ml_dsa_sk", ml_hex) || !get("slh_dsa_sk", slh_hex)) {
+    WipeBytes ml_guard{ml};
+    WipeBytes slh_guard{slh};
+    bool have_id = false, have_pk = false, have_ml = false, have_slh = false;
+    uint32_t index_value = 0;
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t end = text.find('\n', pos);
+        if (end == std::string::npos) end = text.size();
+        std::string_view line(text.data() + pos, end - pos);
+        pos = end + 1;
+        const std::string_view trimmed = trim_view(line);
+        if (trimmed.empty() || trimmed[0] == '#') continue;
+        const size_t eq = trimmed.find('=');
+        if (eq == std::string_view::npos) continue;
+        const std::string_view key = trim_view(trimmed.substr(0, eq));
+        const std::string_view val = trim_view(trimmed.substr(eq + 1));
+        auto decode_into = [&](Bytes& target, bool& have, bool wipe_error) -> bool {
+            have = false;
+            if (val.empty()) return true;
+            WipeString tmp;
+            tmp.s.assign(val.data(), val.size());
+            try {
+                replace_wiped(target, from_hex(tmp.s));
+            } catch (const std::exception&) {
+                set_error(error, wipe_error ? "invalid hex in authority" : "invalid authority_id");
+                return false;
+            }
+            have = true;
+            return true;
+        };
+        if (key == "authority_id") {
+            if (!val.empty()) {
+                WipeString tmp;
+                tmp.s.assign(val.data(), val.size());
+                try {
+                    replace_wiped(id, from_hex(tmp.s));
+                } catch (const std::exception&) {
+                    set_error(error, "invalid hex in authority");
+                    return false;
+                }
+                have_id = true;
+            } else {
+                have_id = false;
+            }
+        } else if (key == "public_key") {
+            if (!decode_into(pk, have_pk, true)) return false;
+        } else if (key == "ml_dsa_sk") {
+            if (!decode_into(ml, have_ml, true)) return false;
+        } else if (key == "slh_dsa_sk") {
+            if (!decode_into(slh, have_slh, true)) return false;
+        } else if (key == "index") {
+            if (!val.empty()) {
+                WipeString tmp;
+                tmp.s.assign(val.data(), val.size());
+                try {
+                    index_value = static_cast<uint32_t>(std::stoul(tmp.s));
+                } catch (const std::exception&) {
+                    index_value = 0;
+                }
+            }
+        }
+    }
+    if (!have_id) {
+        set_error(error, "missing authority_id");
         return false;
     }
-    Bytes id, pk, ml, slh;
-    try {
-        id = from_hex(id_hex);
-        pk = from_hex(pk_hex);
-        ml = from_hex(ml_hex);
-        slh = from_hex(slh_hex);
-    } catch (const std::exception&) {
-        set_error(error, "invalid hex in authority");
+    if (!have_pk) {
+        set_error(error, "missing public_key");
+        return false;
+    }
+    if (!have_ml) {
+        set_error(error, "missing ml_dsa_sk");
+        return false;
+    }
+    if (!have_slh) {
+        set_error(error, "missing slh_dsa_sk");
         return false;
     }
     if (id.size() != 64 || pk.size() != kHybridPublicKeySize ||
@@ -73,18 +158,11 @@ bool load_plain_authority(const std::string& text, AuthorityKey& out, std::strin
     }
     AuthorityKey a;
     a.authority_id = std::move(id);
-    a.public_key = std::move(pk);
-    a.key.pk = a.public_key;
+    a.public_key = pk;
+    a.key.pk = pk;
     a.key.ml_sk = std::move(ml);
     a.key.slh_sk = std::move(slh);
-    auto iit = kv.find("index");
-    if (iit != kv.end() && !iit->second.empty()) {
-        try {
-            a.index = static_cast<uint32_t>(std::stoul(iit->second));
-        } catch (const std::exception&) {
-            a.index = 0;
-        }
-    }
+    a.index = index_value;
     out = std::move(a);
     return true;
 }
@@ -140,8 +218,7 @@ bool load_encrypted_authority(const std::string& envelope_json, const std::strin
     keyfile::SecretBytes plain;
     const Bytes aad_bytes(aad.begin(), aad.end());
     if (!keyfile::aes256gcm_decrypt(key.b, nonce, aad_bytes, ct, plain.b, error)) return false;
-    keyfile::SecretString text(
-        std::string(reinterpret_cast<const char*>(plain.b.data()), plain.b.size()));
+    keyfile::SecretString text(reinterpret_cast<const char*>(plain.b.data()), plain.b.size());
     AuthorityKey a;
     if (!load_plain_authority(text.s, a, error)) return false;
     Bytes env_id;

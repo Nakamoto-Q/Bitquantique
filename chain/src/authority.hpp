@@ -15,6 +15,12 @@ struct AuthorityKey {
     Bytes authority_id;
     Bytes public_key;
     HybridSigningKey key;
+
+    AuthorityKey() = default;
+    AuthorityKey(const AuthorityKey&) = delete;
+    AuthorityKey& operator=(const AuthorityKey&) = delete;
+    AuthorityKey(AuthorityKey&&) noexcept = default;
+    AuthorityKey& operator=(AuthorityKey&&) noexcept = default;
 };
 
 // authority_id = SHA3-512("NQ-AUTH-v1" || pk)

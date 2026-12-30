@@ -8,6 +8,7 @@
 #include "pqc/address.hpp"
 #include "pqc/hash.hpp"
 #include "primitives.hpp"
+#include "verified_cache.hpp"
 
 namespace nq {
 namespace {
@@ -118,6 +119,18 @@ bool verify_input(const Transaction& tx, size_t input_index, const Bytes& prevou
     } catch (const std::exception&) {
         return false;
     }
+}
+
+bool verify_input_cached(const Transaction& tx, size_t input_index,
+                         const Bytes& prevout_address, const Bytes* wtxid_hint) {
+    if (input_index >= tx.inputs.size()) return false;
+    const Bytes wid = wtxid_hint != nullptr ? *wtxid_hint : wtxid(tx);
+    const uint32_t index = static_cast<uint32_t>(input_index);
+    VerifiedInputCache& cache = verified_input_cache();
+    if (cache.contains(wid, index, prevout_address)) return true;
+    if (!verify_input(tx, input_index, prevout_address)) return false;
+    cache.remember(wid, index, prevout_address);
+    return true;
 }
 
 bool validate_tx_structure(const Transaction& tx) {
