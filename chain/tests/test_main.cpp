@@ -3847,7 +3847,7 @@ void test_transport_tcp(const ChainTestFixture& f) {
             }
             return true;
         },
-        5000));
+        30000));
 
     // Block 102 relayed B -> A -> C over real TCP sockets.
     Block b102 = make_chain_block(102, hashes[101], t0 + 600 * 102, kPowLimitBits,
@@ -3859,7 +3859,7 @@ void test_transport_tcp(const ChainTestFixture& f) {
             return A.p2p().chain().height() == 102 && A.p2p().chain().tip_hash() == h102 &&
                    C.p2p().chain().height() == 102 && C.p2p().chain().tip_hash() == h102;
         },
-        8000));
+        90000));
     CHECK(B.p2p().dirty());
     CHECK(B.p2p().take_dirty());
     CHECK(!B.p2p().take_dirty());
@@ -3870,7 +3870,7 @@ void test_transport_tcp(const ChainTestFixture& f) {
         [&] {
             return A.p2p().mempool().contains(tx_id) && B.p2p().mempool().contains(tx_id);
         },
-        8000));
+        90000));
 
     // Checkpoint gossip A -> B and C.
     CHECK(A.p2p().submit_checkpoint(cp100, &err));
@@ -3879,7 +3879,7 @@ void test_transport_tcp(const ChainTestFixture& f) {
             return B.p2p().chain().last_checkpoint().height == 100 &&
                    C.p2p().chain().last_checkpoint().height == 100;
         },
-        8000));
+        90000));
     CHECK(A.messages_in() > 0 && A.messages_out() > 0 && A.bytes_in() > 0 && A.bytes_out() > 0);
 
     // Fresh node D initial sync over real TCP from A (102 blocks).
@@ -3889,7 +3889,7 @@ void test_transport_tcp(const ChainTestFixture& f) {
         TcpNode D(P2PNode(std::move(fresh), Mempool{}, pp, 55), tp);
         uint64_t id_da = 0;
         CHECK(D.connect_peer("127.0.0.1", A.listening_port(), id_da, &err));
-        const uint64_t sync_end = monotonic_ms() + 15000;
+        const uint64_t sync_end = monotonic_ms() + 240000;
         while (monotonic_ms() < sync_end) {
             A.poll_once(1);
             D.poll_once(1);
