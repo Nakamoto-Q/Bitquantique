@@ -39,7 +39,8 @@ After the launch fleet of 30 nodes (BQT-01 to BQT-30), additional nodes are inte
 
 **Website:** https://nakamoto-q.github.io/Bitquantique/  
 **Repository:** https://github.com/Nakamoto-Q/Bitquantique  
-**Community FAQ and open review questions:** [`FAQ.md`](FAQ.md) — https://nakamoto-q.github.io/Bitquantique/faq.html
+**Community FAQ and open review questions:** [`FAQ.md`](FAQ.md) — https://nakamoto-q.github.io/Bitquantique/faq.html  
+**Live network monitor (read-only, Tor onion service; open in Tor Browser):** `http://xs6zhgm74voo2qc5tkwwhy3n2nz7uusggp47pqic7vbdb6np7lz5ilid.onion/` — shows which BQT-01..BQT-30 nodes are online, network height, mining armed/not armed and public totals; no IP addresses, no wallet addresses
 
 The complete technical specification is in [`chain/SPEC.md`](chain/SPEC.md). The public
 whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF

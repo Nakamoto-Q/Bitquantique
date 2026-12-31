@@ -187,6 +187,15 @@ the mining gate in the node launcher. The launch fleet is 30 dedicated full node
 (BQT-01 to BQT-30): 4 online at opening (BQT-01 to BQT-04), 26 added progressively.
 Anyone can run a node and mine from the first block.
 
+**Where can I see the live network?**
+
+A read-only public monitor is published as a Tor onion service:
+`http://xs6zhgm74voo2qc5tkwwhy3n2nz7uusggp47pqic7vbdb6np7lz5ilid.onion/` (open it in
+Tor Browser). It shows which of the BQT-01..BQT-30 nodes are online, the network
+height, whether mining is armed and public totals. It shows no IP addresses and no
+wallet addresses, and its onion service uses Tor proof-of-work defences. There is no
+clearnet mirror.
+
 **Can I run a node?**
 
 Yes — MIT code, no account, no permission. It binds to loopback and can sync directly

@@ -44,3 +44,4 @@ Experimental; not yet audited; no public network launched yet.
 - Total fuzzing: 61,341,306,427 executions, 0 crash, 0 artifact
 - Static analysis: cppcheck + clang-tidy clean; zero-ECC guard script
 - FAQ / open review questions: https://github.com/Nakamoto-Q/Bitquantique/blob/main/FAQ.md (web: /faq.html)
+- Live network monitor (read-only, Tor onion service, Tor Browser required; no IP or wallet addresses): http://xs6zhgm74voo2qc5tkwwhy3n2nz7uusggp47pqic7vbdb6np7lz5ilid.onion/
