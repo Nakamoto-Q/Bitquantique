@@ -160,7 +160,11 @@ SHA3-512("NQ-CHECKPOINT-v1" ‖ height ‖ block hash); signatures are hybrid, t
 for transactions. A reorganization may roll back at most 6 blocks. Any chain that
 contradicts a checkpoint, or that is built on a signer index outside the committee, is
 rejected. The genesis checkpoint, height 0, is signed by the committee and anchors a new
-node.
+node. **This is the price of security in v1:** finality independent of hashrate and
+reorganisations bounded to 6 blocks while the chain is young, accepting a disclosed
+5-of-7 federation that can enforce or reject a chain but cannot spend coins, move funds
+or forge transactions (keys are kept offline); the v2 design replaces it with bonded
+proof of stake.
 
 ![Figure 3. Finality: 5-of-7 checkpoints and reorg ≤ 6.](docs/fig3-finality.png)
 
@@ -354,8 +358,9 @@ the same expression, and becomes negligible for z well above 6. Beyond that boun
 signed checkpoint enforces finality independently of hashrate: a chain that contradicts
 a checkpoint is rejected even if it has more work. The checkpoint quorum is 5 of 7
 authorities, so finality holds as long as at least 5 keys are honest and uncompromised;
-three compromised keys would break it. This trade-off is accepted in v1 and is the
-subject of the v2 proof-of-stake tier.
+three compromised keys would break it. This is the price of security in v1 (a disclosed
+5-of-7 federation that cannot spend coins) and the subject of the v2 proof-of-stake
+tier.
 
 $$ λ = z (q / p) $$
 $$ P(z) = 1 − Σ(k=0…z) ( λ^k e^(−λ) / k! ) ( 1 − ( q / p )^(z − k) ) $$
