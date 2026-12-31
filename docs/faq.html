@@ -1,0 +1,258 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BitQuantique (BQT) — Community FAQ and Open Review Questions</title>
+<meta name="description" content="BitQuantique (BQT) — NAKAMOTO-Q: community FAQ, honest limitations and open review questions for a post-quantum peer-to-peer electronic cash experiment.">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=2"></head><body>
+<header class="site-header">
+  <a class="brand" href="index.html"><img src="logo-mark.png" alt="NAKAMOTO-Q logo"><span>NAKAMOTO-Q</span></a>
+  <nav class="site-nav">
+    <a href="whitepaper.html">Whitepaper</a>
+    <a href="security.html">Security</a>
+    <a href="faq.html">FAQ</a>
+    <a href="https://github.com/Nakamoto-Q/Bitquantique">GitHub</a>
+  </nav>
+</header>
+<main class="wrap" style="max-width:980px;margin:0 auto;padding:24px 20px;line-height:1.6">
+<h1 id="bitquantique-bqt-community-faq-and-open-review-questions">BitQuantique (BQT) — Community FAQ and Open Review Questions</h1>
+<blockquote>
+<p>Status: 31 December 2026. Public, English only. This document answers the questions
+Bitcoin users, miners, node operators and reviewers usually ask first. It states
+what is implemented, what is not, and what remains open. Nothing here is financial
+advice or a promise of value.</p>
+</blockquote>
+<h2 id="1-positioning">1. Positioning</h2>
+<p><strong>Is BitQuantique claiming to be "the successor to Bitcoin"?</strong></p>
+<p>No. BitQuantique is an independent, experimental, open-source (MIT) post-quantum
+peer-to-peer electronic cash project. It is not endorsed by, affiliated with, or
+controlled by Bitcoin, Satoshi Nakamoto, or any Bitcoin organisation. Whether it is
+useful — or whether anyone considers it a continuation of the same ideas — is for
+users, miners, node operators and the community to decide, not for the project to
+claim. The project only publishes code, rules and results so that anyone can judge.</p>
+<p><strong>Is there a company, ICO, token sale, pre-sale or VC?</strong></p>
+<p>No ICO, no token sale, no pre-sale, no VC funding, no foundation, no dev fee and no
+paid promotion. The repository is MIT-licensed. There is no promise of price, listing
+or return.</p>
+<p><strong>Who is behind it?</strong></p>
+<p>The pseudonymous author/account <strong>NAKAMOTO-Q</strong>. No personal identity, no company and
+no personal data are published. The project is open to review by anyone.</p>
+<h2 id="2-money-and-supply">2. Money and supply</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Maximum supply (cap)</td>
+<td>22,000,000 BQT</td>
+</tr>
+<tr>
+<td>Actual total issued</td>
+<td>21,999,999.9769 BQT</td>
+</tr>
+<tr>
+<td>Base unit</td>
+<td>1 BQT = 100,000,000 qoshi</td>
+</tr>
+<tr>
+<td>Genesis block (block 0)</td>
+<td>"Exode"</td>
+</tr>
+<tr>
+<td>Genesis allocation (premine)</td>
+<td>1,000,000 BQT = 4 × 250,000 BQT (≈4.55%)</td>
+</tr>
+<tr>
+<td>Block reward</td>
+<td>50 BQT, halving every 210,000 blocks</td>
+</tr>
+<tr>
+<td>Reward era end</td>
+<td>subsidy reaches zero in base units after 33 halvings (~132 years at a 10-minute target)</td>
+</tr>
+<tr>
+<td>Target block time</td>
+<td>600 seconds (10 minutes), same target as Bitcoin</td>
+</tr>
+<tr>
+<td>Coinbase maturity</td>
+<td>100 blocks</td>
+</tr>
+<tr>
+<td>Dust threshold</td>
+<td>546 qoshi</td>
+</tr>
+<tr>
+<td>Minimum relay fee</td>
+<td>1,000 qoshi per 1,000 bytes (0.00001 BQT/KB)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The premine: why does it exist and is it hidden?</strong></p>
+<p>It is disclosed in the genesis block, the whitepaper, <code>genesis_allocation.json</code> and
+<code>public/keys_public.json</code> — four public addresses of 250,000 BQT each, with four stated
+purposes: (1) protocol development, (2) security (external audits and bug bounty),
+(3) ecosystem (developer grants, documentation, seed infrastructure), (4) long-term
+founder reserve. The private keys are kept offline and are not in the repository.
+Honest caveat: many Bitcoin users consider <strong>any</strong> premine a red flag. This is a
+legitimate criticism. The allocation is not hidden and it is not called a "fair
+launch"; reviewers should weigh it openly. The remaining ~21,000,000 BQT can only be
+earned by proof of work.</p>
+<p><strong>Is the supply curve like Bitcoin?</strong></p>
+<p>Yes: 50 BQT per block, halving every 210,000 blocks, 32 MiB blocks, UTXO model,
+proof of work, coins only created by coinbase. The cap is 22,000,000 (actual
+21,999,999.9769) instead of Bitcoin's 21,000,000, and the genesis carries the
+disclosed allocation above.</p>
+<h2 id="3-transactions-speed-and-capacity">3. Transactions, speed and capacity</h2>
+<p><strong>Is the block speed the same as Bitcoin?</strong></p>
+<p>The consensus target is the same: <strong>10 minutes per block</strong> (<code>kTargetSpacingSeconds =
+600</code>), with difficulty adjusted every 2,016 blocks and a ×4 / ÷4 clamp per adjustment —
+the same family of rules as Bitcoin. At launch the network has little hashpower
+(RandomX on general-purpose CPUs), so <strong>the first blocks will arrive slower than
+10 minutes</strong> until difficulty and participation grow. Example from the project's own
+measurements: an iMac Pro ≈64 H/s, an Odroid C2 board ≈6.7 H/s; with the four launch
+boards alone the expected wait for the first block is about 11 hours, or about 3.2 hours
+with the iMac also mining. This is expected, not hidden.</p>
+<p><strong>How many transactions per second (TPS)?</strong></p>
+<p>Post-quantum hybrid signatures are large: one input carries a hybrid public key and a
+hybrid signature (~37 KB per input), and each additional output costs ~76 bytes. A
+simple 1-input / 2-output transaction is ≈37,323 bytes. With a 32 MiB block and a
+10-minute target, a block holds about <strong>899 simple transactions</strong>, i.e. about
+<strong>1.5 transactions per second</strong> for unbatched payments. That is lower than Bitcoin's
+classic on-chain throughput, and it is the price of verifying both ML-DSA-87 and
+SLH-DSA-SHAKE-256s on every input. This trade-off is stated, not hidden; published
+research on post-quantum Bitcoin designs finds the same order of magnitude for
+standardised PQ signatures.</p>
+<p>For payments at scale, <strong>batched transactions</strong> are supported: one transaction can pay
+many recipients, at ~76 bytes per extra output (up to the 1 MiB standard relay
+transaction size, about 13,300 outputs per transaction in the wallet/mempool limits).
+Batching is the intended way to move many payments per second; simple unbatched spends
+remain ~1.5 TPS at the 10-minute target. There is no Lightning-style layer-2 in v1.</p>
+<p><strong>What are the transaction rules?</strong></p>
+<p>UTXO model; hybrid signature on every input (both components verified, never OR);
+strict serialisation; fee = inputs − outputs, at least <code>ceil(size × rate / 1000)</code>;
+dust below 546 qoshi rejected; mempool capped at 1,024 transactions, 8 MiB and 4,096
+signature verifications, ordered by fee rate, descendants of low-fee entries evicted
+first; conflicting spends rejected (replacement-by-fee is not implemented in v1); block
+limit 32 MiB and 2,048 signature verifications; coinbase maturity 100 blocks; median
+time past over 11 blocks and a 2-hour future drift bound.</p>
+<p><strong>Is it private like Monero/Zcash?</strong></p>
+<p>No. v1 is transparent like Bitcoin: amounts and addresses are public on-chain.
+Confidentiality is not claimed. Planned for later versions: one-time addresses via
+hybrid KEM (v2) and hidden amounts via commitments/zk-STARK (v3) — these are planned,
+not active.</p>
+<h2 id="4-security">4. Security</h2>
+<p><strong>What cryptography is used?</strong></p>
+<p>Everything is post-quantum hybrid and both halves are verified:</p>
+<ul>
+<li>signatures: <strong>ML-DSA-87 AND SLH-DSA-SHAKE-256s</strong> (two independent families);</li>
+<li>key exchange: <strong>ML-KEM-1024 AND HQC-5</strong> (used for future address/v2 work);</li>
+<li>hashing: <strong>SHA3-512 / SHAKE256</strong>;</li>
+<li>proof of work: <strong>RandomX</strong> (memory-hard, CPU-oriented);</li>
+<li><strong>zero elliptic curves</strong>: no ECDSA, secp256k1, Ed25519, RSA or classical DH anywhere;
+  a guard script rejects any elliptic-curve primitive.</li>
+</ul>
+<p><strong>Has it been tested and reviewed?</strong></p>
+<p>Published by the project (all reproducible from the repository):
+- <strong>1,714 C++ checks</strong> pass in Release and under ASan/UBSan, 0 failure;
+- <strong>28 CBMC 6.11.0 formal proofs</strong> with strict overflow/UB flags (monetary arithmetic
+  and critical consensus rules: fees, maturity, reorg ≤ 6, quorum, dust, sigops,
+  retarget clamp, 256-bit arithmetic);
+- <strong>two libFuzzer campaigns</strong>: 24 h (14,586,873,440 executions) and 72 h
+  (46,754,432,987 executions), <strong>61,341,306,427 executions total, 0 crash, 0 artifact</strong>;
+- cppcheck and clang-tidy clean on <code>src/</code> and <code>tools/</code>; zero-ECC guard in CI; 30 Python
+  mining-guard tests.</p>
+<p><strong>Has it been independently audited?</strong></p>
+<p><strong>No.</strong> The code has <strong>not yet</strong> undergone an independent external security audit. The
+README, whitepaper and security document say so explicitly. Tests, formal proofs and
+fuzzing are strong engineering controls, not a substitute for an external audit. One
+stated use of the genesis allocation is to fund audits and a bug bounty. Treat v1 as
+experimental software and do not risk funds you cannot afford to lose.</p>
+<p><strong>Is proof of work quantum-resistant?</strong></p>
+<p>No, and the project says so. RandomX is a classical proof of work; Grover's algorithm
+would give a quadratic speedup if a cryptographically relevant quantum computer existed
+(no such machine is known today). What is post-quantum are the signatures, key exchange
+and hashing. This mirrors the honest position of other PQ-PoW projects.</p>
+<p><strong>What about the 5-of-7 checkpoints and reorg limit?</strong></p>
+<p>A committee of seven authorities signs a checkpoint every 100 blocks (5-of-7 quorum,
+hybrid signatures); a new node anchors on the signed genesis checkpoint; reorganisations
+are limited to 6 blocks; a chain contradicting a checkpoint is rejected. This gives
+fast finality and protection against long-range/old-key attacks. Honest trade-off: the
+committee is a trust/governance vector — a 5-of-7 quorum can fix finality or reject
+chains (it cannot spend coins). Keys are offline. A proof-of-stake finality tier with
+slashing is specified for v2 but is <strong>not active</strong> in v1 and will require testnet
+rehearsal and audit.</p>
+<p><strong>Anti-DoS / network safety</strong></p>
+<p>TCP framing <code>BQT1</code> with bounded messages, per-peer rate limits, bounded queues,
+handshake/idle timeouts, max peers, handshake and malformed-message bans, strict
+deserialisation, max block 32 MiB, mempool bounds; nodes bind to loopback by default and
+reach peers over Tor (SOCKS5, onion v3 services) or I2P (SAM v3). The published monitor
+is read-only, shows no IP addresses and no wallet addresses, and its onion service uses
+Tor proof-of-work defences plus single-hop rendezvous refusal.</p>
+<h2 id="5-mining-and-nodes">5. Mining and nodes</h2>
+<p><strong>How does mining work?</strong></p>
+<p>Same principle as Bitcoin: proof of work, block reward plus fees, coinbase maturity,
+solo mining — <strong>no pools, no dev fee, no permission, no account</strong>. Algorithm is RandomX
+(CPU-oriented). Anyone can mine from the first block. The author may also mine early
+blocks openly; mining addresses and totals are public, and nothing exists outside the
+disclosed genesis.</p>
+<p><strong>When does mining start?</strong></p>
+<p>1 January 2027 at 00:00 UK time (00:00 UTC, 01:00 CET, epoch 1798761600), enforced by
+the mining gate in the node launcher. The launch fleet is 30 dedicated full nodes
+(BQT-01 to BQT-30): 4 online at opening (BQT-01 to BQT-04), 26 added progressively.
+Anyone can run a node and mine from the first block.</p>
+<p><strong>Can I run a node?</strong></p>
+<p>Yes — MIT code, no account, no permission. It binds to loopback and can sync directly
+over TCP, via Tor SOCKS5 or via I2P SAM v3. After the 30-node launch fleet, additional
+nodes are intended to be operated by humans and autonomous software agents, with no
+fixed upper bound. Wallet tooling is CLI (<code>nq_wallet</code>, <code>nq_node</code>); hardware-wallet
+integration and a GUI are not implemented yet.</p>
+<p><strong>Wallets and keys</strong></p>
+<p>Addresses use Bech32m <code>bqt1…</code>; wallet files are encrypted with scrypt + AES-256-GCM;
+passphrases are never stored in the repository. Back up the encrypted wallet and
+passphrase offline. Signatures protect against quantum attacks, not against a
+compromised host or a leaked passphrase.</p>
+<h2 id="6-honest-limitations-and-open-review-questions">6. Honest limitations and open review questions</h2>
+<p>These are the questions the project itself would ask if reviewing BitQuantique:</p>
+<ol>
+<li><strong>Premine</strong> — 4.55% is disclosed, but any premine is a serious concern for many
+   Bitcoin users; is the allocation and lock-up policy acceptable?</li>
+<li><strong>Independent audit</strong> — none yet; the cryptography, consensus and implementation
+   still need external review.</li>
+<li><strong>Early mining concentration</strong> — low launch hashpower with a 2,016-block retarget
+   interval and ×4 clamp (same family as Bitcoin) means a well-equipped early miner
+   could take a disproportionate share of early blocks; the difficulty ramp is slow.</li>
+<li><strong>Throughput</strong> — ~1.5 TPS unbatched at a 10-minute target because hybrid PQ
+   signatures are large; batching helps, a layer-2 or aggregation design is future work.</li>
+<li><strong>Checkpoint committee</strong> — 5-of-7 authorities are a finality and governance
+   centralisation vector; the v2 PoS slashing tier is specified, not active.</li>
+<li><strong>PoW quantum caveat</strong> — RandomX mining itself is classical, not quantum-resistant.</li>
+<li><strong>Privacy</strong> — v1 is transparent (no confidential amounts/addresses); v2/v3 privacy
+   designs are planned, not shipped.</li>
+<li><strong>Mempool policy</strong> — no RBF in v1; conflicts are rejected.</li>
+<li><strong>Wallet ecosystem</strong> — CLI only, no hardware signer, no mobile/desktop GUI yet.</li>
+<li><strong>Decentralisation in practice</strong> — the network starts with 4 boards; real
+    decentralisation depends on independent people and agents running nodes and mining.</li>
+</ol>
+<h2 id="7-how-to-verify-rather-than-trust">7. How to verify rather than trust</h2>
+<pre><code class="language-bash">cd chain
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/usr/local -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/nq_tests                 # expected: 1,714 checks, 0 failure
+./tools/check_guards.sh          # zero-ECC guard
+./formal/cbmc/run_cbmc.sh        # 28 CBMC proofs
+./fuzz/run_local.sh 10           # short libFuzzer pass
+</code></pre>
+<p>Read the code, run the tests, check the genesis allocation (<code>genesis_allocation.json</code>),
+the genesis checkpoint (<code>genesis_checkpoint.json</code>) and the public keys
+(<code>public/</code>). Anyone can fork it under the MIT licence.</p>
+<p><strong>Bottom line:</strong> BitQuantique does not ask to be trusted and does not call itself a
+successor to Bitcoin. It publishes an independent post-quantum proof-of-work chain with
+clear rules and clear limitations. If the community finds it useful, the community will
+make it live and will decide what it is.</p>
+</main>
+<footer class="site-footer"><p>NAKAMOTO-Q — BitQuantique (BQT) · independent experimental project · MIT licence · not affiliated with or endorsed by Bitcoin or Satoshi Nakamoto.</p></footer>
+</body></html>

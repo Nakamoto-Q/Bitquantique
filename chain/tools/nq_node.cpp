@@ -34,12 +34,13 @@ void usage() {
               << "  nq_node status --datadir <dir>\n"
               << "  nq_node balance --datadir <dir> --address <bqt1...|hex>\n"
               << "  nq_node utxos --datadir <dir> --address <bqt1...|hex>\n"
-              << "  nq_node mine --datadir <dir> --address <bqt1...|hex> [--count <n>]\n"
+              << "  nq_node mine --datadir <dir> --address <bqt1...|hex> [--count <n>] [--message <text>]\n"
+              << "  nq_node messages --datadir <dir>\n"
               << "  nq_node submit-tx --datadir <dir> --tx <hex>\n"
               << "  nq_node checkpoint --datadir <dir> --file <checkpoint.json>\n"
               << "  nq_node serve --datadir <dir> --port <p> [--bind 127.0.0.1]\n"
               << "                [--peer <host:port> ...] [--socks5 <host:port>]\n"
-              << "                [--mine --address <bqt1...|hex>] [--max-seconds <n>]\n"
+              << "                [--mine --address <bqt1...|hex>] [--message <text>] [--max-seconds <n>]\n"
               << "  nq_node connect --datadir <dir> --peer <host:port> [--peer ...]\n"
               << "                  [--socks5 <host:port>] [--max-seconds <n>]\n"
               << "  nq_node connect --datadir <dir> --peer <i2p-destination>\n"
@@ -128,7 +129,7 @@ bool load_chain(const std::string& datadir, const Project& p, ChainState& chain,
 }
 
 bool build_template(ChainState& chain, Mempool& mempool, const Bytes& addr, Block& out,
-                    std::string* error) {
+                    const std::string& message, std::string* error) {
     const uint64_t height = chain.height() + 1;
     uint32_t bits = 0;
     if (!chain.next_block_bits(chain.tip_hash(), bits)) {
@@ -150,9 +151,33 @@ bool build_template(ChainState& chain, Mempool& mempool, const Bytes& addr, Bloc
     in.sequence = static_cast<uint32_t>(height);
     cb.inputs.push_back(in);
     TxOut o;
-    o.value = block_subsidy(height) + tpl.total_fees;
+    const int64_t total_value = block_subsidy(height) + tpl.total_fees;
+    std::vector<TxOut> msg_outputs;
+    if (!message.empty()) {
+        if (message.size() > 1024) {
+            if (error != nullptr) *error = "message too long (max 1024 bytes)";
+            return false;
+        }
+        for (size_t off = 0; off < message.size(); off += kAddressSize) {
+            TxOut m;
+            m.value = kDust;
+            m.address.assign(kAddressSize, 0);
+            const size_t n = std::min<size_t>(kAddressSize, message.size() - off);
+            for (size_t j = 0; j < n; ++j) {
+                m.address[j] = static_cast<uint8_t>(message[off + j]);
+            }
+            msg_outputs.push_back(std::move(m));
+        }
+    }
+    const int64_t msg_cost = static_cast<int64_t>(msg_outputs.size()) * kDust;
+    if (total_value < msg_cost + kDust) {
+        if (error != nullptr) *error = "message too long for block reward";
+        return false;
+    }
+    o.value = total_value - msg_cost;
     o.address = addr;
     cb.outputs.push_back(o);
+    for (auto& m : msg_outputs) cb.outputs.push_back(std::move(m));
 
     uint64_t mtp = 0;
     if (!chain.median_time_past(chain.tip_hash(), mtp)) {
@@ -176,10 +201,10 @@ bool build_template(ChainState& chain, Mempool& mempool, const Bytes& addr, Bloc
     return true;
 }
 
-bool mine_one(ChainState& chain, Mempool& mempool, const Bytes& addr, Block& out,
-              std::string* error) {
+bool mine_one(ChainState& chain, Mempool& mempool, const Bytes& addr, const std::string& message,
+              Block& out, std::string* error) {
     Block b;
-    if (!build_template(chain, mempool, addr, b, error)) return false;
+    if (!build_template(chain, mempool, addr, b, message, error)) return false;
     for (uint64_t nonce = 0; nonce < 100000000ULL; ++nonce) {
         b.header.nonce = nonce;
         if (check_pow(b.header)) {
@@ -202,7 +227,7 @@ int main(int argc, char** argv) {
         }
         const std::string cmd = argv[1];
         std::string datadir = ".";
-        std::string address_text, tx_hex, cp_file;
+        std::string address_text, tx_hex, cp_file, message_text;
         std::string bind_addr = "127.0.0.1";
         std::string socks5_endpoint;
         std::string i2p_sam_endpoint;
@@ -235,6 +260,7 @@ int main(int argc, char** argv) {
                 }
                 port_set = true;
             } else if (a == "--mine") mine_enabled = true;
+            else if (a == "--message") message_text = need("--message");
             else if (a == "--peer") peer_endpoints.push_back(need("--peer"));
             else if (a == "--socks5") socks5_endpoint = need("--socks5");
             else if (a == "--i2p-sam") i2p_sam_endpoint = need("--i2p-sam");
@@ -342,6 +368,33 @@ int main(int argc, char** argv) {
             return 0;
         }
 
+        if (cmd == "messages") {
+            ChainState chain;
+            Mempool mempool;
+            if (!load_chain(datadir, p, chain, mempool, &err)) {
+                std::cerr << "error: " << err << "\n";
+                return 1;
+            }
+            for (uint64_t h = 1; h <= chain.height(); ++h) {
+                Bytes bh;
+                if (!chain.active_hash(h, bh)) continue;
+                const BlockIndexEntry* e = chain.get_block(bh);
+                if (e == nullptr || e->block.txs.empty()) continue;
+                const Transaction& cb = e->block.txs[0];
+                if (cb.outputs.size() <= 1) continue;
+                Bytes raw;
+                for (size_t i = 1; i < cb.outputs.size() && raw.size() < 1024; ++i) {
+                    const Bytes& a = cb.outputs[i].address;
+                    const size_t take = std::min<size_t>(a.size(), 1024 - raw.size());
+                    raw.insert(raw.end(), a.begin(), a.begin() + static_cast<std::ptrdiff_t>(take));
+                }
+                std::string msg(raw.begin(), raw.end());
+                while (!msg.empty() && msg.back() == '\0') msg.pop_back();
+                std::cout << "height=" << h << " message=" << msg << "\n";
+            }
+            return 0;
+        }
+
         if (cmd == "mine") {
             Bytes addr;
             if (!decode_address(address_text, addr)) {
@@ -356,7 +409,7 @@ int main(int argc, char** argv) {
             }
             for (uint64_t i = 0; i < count; ++i) {
                 Block b;
-                if (!mine_one(chain, mempool, addr, b, &err)) {
+                if (!mine_one(chain, mempool, addr, message_text, b, &err)) {
                     std::cerr << "error: " << err << "\n";
                     return 1;
                 }
@@ -547,7 +600,7 @@ int main(int argc, char** argv) {
                     }
                     if (!have_tpl) {
                         if (build_template(node.p2p().chain(), node.p2p().mempool(), mine_addr,
-                                           cur_block, &err)) {
+                                           cur_block, message_text, &err)) {
                             have_tpl = true;
                             tpl_tip = tip;
                             next_nonce = 0;

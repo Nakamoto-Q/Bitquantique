@@ -6,9 +6,11 @@ NAKAMOTO-Q is an experimental, free and open-source (MIT) post-quantum, hybrid B
 The chain is **BitQuantique**, its base unit is **BQT**, and its genesis block (block 0)
 is named **Exode**.
 
-**Positioning:** NAKAMOTO-Q is the next chapter of the Nakamoto experiment —
-post-quantum Bitcoin-like electronic cash (proof of work, UTXO, fixed scarcity) with
-fully post-quantum hybrid cryptography.
+**Positioning:** NAKAMOTO-Q is an independent, experimental post-quantum electronic
+cash project (proof of work, UTXO, fixed scarcity) with fully post-quantum hybrid
+cryptography. It does not claim to be a successor to Bitcoin or to be endorsed by
+Satoshi Nakamoto; whether it is useful is for users, miners, node operators and the
+community to decide.
 
 **Zero elliptic curves:** no ECDSA, no secp256k1, no RSA, no classical public-key
 cryptography anywhere — every signature and key exchange is post-quantum hybrid
@@ -36,7 +38,8 @@ added progressively over time, up to 30 (BQT-05 to BQT-30). The software is open
 After the launch fleet of 30 nodes (BQT-01 to BQT-30), additional nodes are intended to be operated by autonomous software agents and added progressively over time, with no fixed upper bound: anyone — human or agent — can run a node, the software is open source and needs no account or permission.
 
 **Website:** https://nakamoto-q.github.io/Bitquantique/  
-**Repository:** https://github.com/Nakamoto-Q/Bitquantique
+**Repository:** https://github.com/Nakamoto-Q/Bitquantique  
+**Community FAQ and open review questions:** [`FAQ.md`](FAQ.md) — https://nakamoto-q.github.io/Bitquantique/faq.html
 
 The complete technical specification is in [`chain/SPEC.md`](chain/SPEC.md). The public
 whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF

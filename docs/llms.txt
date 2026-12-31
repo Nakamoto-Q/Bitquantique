@@ -43,3 +43,4 @@ Experimental; not yet audited; no public network launched yet.
 - 24 h non-stop libFuzzer campaign (Fuzzing-1): 24 workers, 14,586,873,440 executions, 0 crash, 0 artifact, 24/24 tasks finished
 - Total fuzzing: 61,341,306,427 executions, 0 crash, 0 artifact
 - Static analysis: cppcheck + clang-tidy clean; zero-ECC guard script
+- FAQ / open review questions: https://github.com/Nakamoto-Q/Bitquantique/blob/main/FAQ.md (web: /faq.html)

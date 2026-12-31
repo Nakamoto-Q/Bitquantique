@@ -7,7 +7,7 @@
 
 namespace nq {
 
-// Chain parameters of NAKAMOTO-Q, the next chapter of the Nakamoto experiment.
+// Chain parameters of NAKAMOTO-Q, an independent post-quantum electronic cash experiment.
 inline constexpr const char* kChainName = "Bitquantique";
 inline constexpr const char* kCurrencyName = "Bitquantique";
 inline constexpr const char* kCurrencyTicker = "BQT";
