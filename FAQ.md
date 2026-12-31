@@ -163,11 +163,15 @@ and hashing. This mirrors the honest position of other PQ-PoW projects.
 A committee of seven authorities signs a checkpoint every 100 blocks (5-of-7 quorum,
 hybrid signatures); a new node anchors on the signed genesis checkpoint; reorganisations
 are limited to 6 blocks; a chain contradicting a checkpoint is rejected. This gives
-fast finality and protection against long-range/old-key attacks. Honest trade-off: the
-committee is a trust/governance vector — a 5-of-7 quorum can fix finality or reject
-chains (it cannot spend coins). Keys are kept offline. The v1 committee is a disclosed trust/governance centralisation
-vector; replacing it with the v2 proof-of-stake finality tier is the stated plan. That
-tier with slashing is **not active** in v1 and will require testnet rehearsal and audit.
+fast finality and protection against long-range/old-key attacks. **This is the price of
+security in v1:** in exchange for finality that does not depend on hashrate and for
+bounding reorganisations to 6 blocks (protection against long-range and old-key attacks
+while the chain is young and hashpower is low), v1 accepts a disclosed 5-of-7 checkpoint
+federation. The committee is a trust/governance vector — a 5-of-7 quorum can fix finality
+or reject chains (it cannot spend coins, move funds or forge transactions). Keys are kept
+offline. The v1 committee is a disclosed trust/governance centralisation vector; replacing
+it with the v2 proof-of-stake finality tier (economic finality with slashing) is the
+stated plan. That tier is **not active** in v1 and will require testnet rehearsal and audit.
 
 **Anti-DoS / network safety**
 
