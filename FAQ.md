@@ -37,7 +37,7 @@ without a new chain).
 
 - **21 December 2026** — genesis block "Exode" is fixed in the source (block 0, 1,000,000 BQT over four public addresses).
 - **24 December 2026** — first public repository commit (source code, specification and public documents).
-- **30 December 2026** — the optional block message carried in the coinbase of launch blocks is set to: `US urges companies to accelerate efforts to upgrade encryption — NSA, 30 Dec 2026` (off-consensus data field, `--message`, max 1,024 bytes; it does not change consensus rules).
+- **30 December 2026** — the US National Security Agency urged companies to accelerate migration to post-quantum encryption, citing risks that AI advances pose to current cryptography ([Financial Times](https://www.ft.com/content/6310144b-27b6-4157-816e-99761d277ee7), 30 Dec 2026). The optional block message carried in the coinbase of launch blocks quotes that headline: `US urges companies to accelerate efforts to upgrade encryption — NSA, 30 Dec 2026` (off-consensus data field, `--message`, max 1,024 bytes; it does not change consensus rules).
 - **1 January 2027, 00:00 UTC** (00:00 UK, 01:00 CET) — mining opens on mainnet v1 with the initial node set BQT-01 to BQT-30 (4 nodes online at opening).
 
 ## 2. Money and supply
