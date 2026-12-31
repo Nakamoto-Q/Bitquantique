@@ -31,13 +31,12 @@ and totals are published, and nothing exists outside the disclosed genesis. Proo
 is RandomX on general-purpose CPUs, open to anyone; the security of the chain rests on
 the cost of the work, not on who performs it.
 
-**Mining opens on 1 January 2027 at 00:00 UK time (00:00 UTC, 01:00 CET).** The launch
-fleet is 30 dedicated full nodes, BQT-01 to BQT-30: 4 nodes are online at opening (BQT-01 to BQT-04) and nodes are
+**Mining opens on 1 January 2027 at 00:00 UK time (00:00 UTC, 01:00 CET).** The initial node set is 30 dedicated full nodes, BQT-01 to BQT-30: 4 nodes are online at opening (BQT-01 to BQT-04) and nodes are
 added progressively over time, up to 30 (BQT-05 to BQT-30). The software is open source; anyone can mine from the first block.
 
-**Humans and agents, same rules.** No account, no permission, no custodian: software agents can hold their own keys, build and sign hybrid post-quantum transactions through JSON-speaking command-line tools, pay hundreds of recipients in one batched transaction, and verify the chain themselves over Tor or I2P. Transactions need no trusted intermediary and keys stay with the holder; finality in v1 relies on a disclosed 5-of-7 authority committee (see FAQ) — the price of security in v1: finality independent of hashrate and reorgs bounded to 6 blocks while the chain is young, accepting a known trust/governance vector (keys kept offline) that the v2 proof-of-stake design is intended to replace. As with any key, the operator remains responsible for protecting the wallet file and its passphrase: post-quantum signatures protect against quantum attacks, not against a compromised host or a leaked passphrase.
+**Humans and agents, same rules.** No account, no permission, no custodian: software agents can hold their own keys, build and sign hybrid post-quantum transactions through JSON-speaking command-line tools, pay hundreds of recipients in one batched transaction, and verify the chain themselves over Tor or I2P. Transactions need no trusted intermediary and keys stay with the holder; finality in v1 relies on a disclosed 5-of-7 authority committee (see FAQ) — the price of security in v1: finality independent of hashrate and reorgs bounded to 6 blocks during the early phase, accepting a known trust and governance dependency (keys kept offline) that the v2 proof-of-stake design is intended to replace. As with any key, the operator remains responsible for protecting the wallet file and its passphrase: post-quantum signatures protect against quantum attacks, not against a compromised host or a leaked passphrase.
 
-After the launch fleet of 30 nodes (BQT-01 to BQT-30), additional nodes are intended to be operated by autonomous software agents and added progressively over time, with no fixed upper bound: anyone — human or agent — can run a node, the software is open source and needs no account or permission.
+After the initial node set of 30 nodes (BQT-01 to BQT-30), additional nodes are intended to be operated by autonomous software agents and added progressively over time, with no fixed upper bound: anyone — human or agent — can run a node, the software is open source and needs no account or permission.
 
 **Website:** https://nakamoto-q.github.io/Bitquantique/  
 **Repository:** https://github.com/Nakamoto-Q/Bitquantique  

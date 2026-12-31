@@ -56,7 +56,7 @@ are absent from the code and rejected by a guard script. Second, finality is bou
 signed checkpoints: a committee of seven authorities signs each checkpoint every 100
 blocks with a 5-of-7 quorum, reorganizations are limited to 6 blocks, and any chain that
 contradicts a known checkpoint is rejected. A new node starts from the signed genesis
-checkpoint. The v1 committee is a disclosed trust/governance vector (keys kept offline); the v2
+checkpoint. The v1 committee is a disclosed trust and governance dependency (keys kept offline); the v2
 design replaces it with bonded proof of stake.
 
 The chain is called BitQuantique, its unit is BQT, and its genesis block is named Exode.
@@ -161,7 +161,7 @@ for transactions. A reorganization may roll back at most 6 blocks. Any chain tha
 contradicts a checkpoint, or that is built on a signer index outside the committee, is
 rejected. The genesis checkpoint, height 0, is signed by the committee and anchors a new
 node. **This is the price of security in v1:** finality independent of hashrate and
-reorganisations bounded to 6 blocks while the chain is young, accepting a disclosed
+reorganisations bounded to 6 blocks during the early phase, accepting a disclosed
 5-of-7 federation that can enforce or reject a chain but cannot spend coins, move funds
 or forge transactions (keys are kept offline); the v2 design replaces it with bonded
 proof of stake.
@@ -240,8 +240,7 @@ is RandomX on general-purpose CPUs, open to anyone; no party is meant to hold th
 hashrate, and the security of the chain rests on the cost of the work, not on who
 performs it. The ledger is the disclosure.
 
-**Mining opens on 1 January 2027 at 00:00 UK time (00:00 UTC, 01:00 CET).** The launch
-fleet is 30 dedicated full nodes, BQT-01 to BQT-30: 4 nodes are online at opening (BQT-01 to BQT-04) and nodes are
+**Mining opens on 1 January 2027 at 00:00 UK time (00:00 UTC, 01:00 CET).** The initial node set is 30 dedicated full nodes, BQT-01 to BQT-30: 4 nodes are online at opening (BQT-01 to BQT-04) and nodes are
 added progressively over time, up to 30 (BQT-05 to BQT-30). The software is open source; anyone can mine from the first block.
 
 $$ S = 1 000 000 + Σ(i=0…32) 210 000 × floor(50 × 10^8 / 2^i) / 10^8 = 21 999 999.9769 BQT < 22 000 000 BQT $$
@@ -386,7 +385,7 @@ cover implementation bugs, side channels or key theft. Keys at rest are encrypte
 
 We have proposed a post-quantum peer-to-peer electronic cash system that relies on no
 elliptic curve in its protocol cryptography and no trusted third party for keys or
-transactions. In v1, finality uses a disclosed 5-of-7 authority committee (a known trust vector,
+transactions. In v1, finality uses a disclosed 5-of-7 authority committee (a known trust dependency,
 keys kept offline); the v2 design replaces it with bonded proof of stake. The system relies on a multi-family hybrid: ML-DSA-87 and
 SLH-DSA-SHAKE-256s for signatures, hybrid key encapsulation ML-KEM-1024 and HQC-5 for
 future v2 addresses, SHA3-512 and SHAKE256 for hashing, and RandomX for proof of work. Both components of every hybrid are
@@ -457,7 +456,7 @@ is a policy tool for operators, not a protocol rule.
 
 **Agents and automated payments.** An autonomous agent needs no account and no permission. It can generate a wallet, derive its bqt1… address, build, sign and broadcast a transaction — or pay hundreds of recipients in one batched transaction — using the open source command-line tools, and verify every rule of the chain itself. Hybrid post-quantum signatures protect keys meant to remain safe for decades, the horizon over which autonomous software is expected to operate. The chain does not know, and does not need to know, whether a transaction was prepared by a person or by a program. As with any key, the operator remains responsible for protecting the wallet file and its passphrase: post-quantum signatures protect against quantum attacks, not against a compromised host or a leaked passphrase.
 
-After the launch fleet of 30 nodes (BQT-01 to BQT-30), additional nodes are intended to be operated by autonomous software agents and added progressively over time, with no fixed upper bound: anyone — human or agent — can run a node, the software is open source and needs no account or permission.
+After the initial node set of 30 nodes (BQT-01 to BQT-30), additional nodes are intended to be operated by autonomous software agents and added progressively over time, with no fixed upper bound: anyone — human or agent — can run a node, the software is open source and needs no account or permission.
 
 ## 14. Proof-of-stake finality (v2 specification, not active)
 

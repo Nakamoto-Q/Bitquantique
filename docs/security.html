@@ -123,7 +123,7 @@ HQC-5 (implemented for future v2 addresses; not used in v1 consensus), SHA3-512/
 used. Finality is provided by checkpoints signed by a 5-of-7 authority quorum every 100
 blocks, which bounds any reorganization to 6 blocks and makes any rewrite beyond the
 last checkpoint impossible, regardless of hashrate. The v1 committee is a disclosed
-trust/governance centralisation vector (keys kept offline); the v2 design replaces it
+trust and governance centralisation trade-off (keys kept offline); the v2 design replaces it
 with bonded proof of stake. Block 0 “Exode” distributes
 1,000,000 BQT over four addresses; issuance follows a Bitcoin-like curve capped at
 21,999,999.9769 BQT. We give the primitives, formats, conservation invariants, and
@@ -364,7 +364,7 @@ identity). The signed message is:</p>
 <p>Each signature is hybrid (34,419 B). A checkpoint is valid only if at least 5 distinct
 signer indices provide a valid signature; a duplicated index is rejected, which
 prevents counting the same authority twice. The v1 committee is a disclosed
-trust/governance vector (keys kept offline); v2 replaces it. The finality rules are:</p>
+trust and governance dependency (keys kept offline); v2 replaces it. The finality rules are:</p>
 <ul>
   <li>reorganization is allowed up to 6 blocks below the tip:
   <i>fork</i> ≥ <i>tip</i> − 6; beyond that, the branch is rejected;</li>
@@ -516,8 +516,7 @@ comparison and chainwork without overflow).</p>
 <p>Assumed limitations of v1: hashing security is the root hypothesis; finality is a
 5-of-7 federation (3 compromised keys bring down finality); the proof-of-work target is
 set to 0x1e0fffff on mainnet (0x207fffff reserved for development tests); confidentiality is none.
-The software provides loopback, BQT1 TCP, Tor SOCKS5 and I2P (SAM v3) transports; a launch
-fleet of 30 nodes (BQT-01..BQT-30, 4 online at opening) and a read-only Tor monitor are
+The software provides loopback, BQT1 TCP, Tor SOCKS5 and I2P (SAM v3) transports; an initial node set of 30 nodes (BQT-01..BQT-30, 4 online at opening) and a read-only Tor monitor are
 operated for the 1 January 2027 00:00 UTC opening; two fuzzing campaigns completed
 (24 h + 72 h, 61.34 billion executions in total, 0 crash, 0 artifact); consensus vectors
 and an independent external audit remain required before meaningful value is stored. A local CI
@@ -529,8 +528,7 @@ are consolidation tracks.</p>
 <h2>12. Conclusion</h2>
 <p>We have proposed a peer-to-peer electronic cash system whose security relies on no
 elliptic curve in its protocol cryptography and no trusted third party for keys or
-transactions (v1 finality uses a disclosed 5-of-7 authority committee, a trust/governance
-vector with keys kept offline; the v2 design replaces it with bonded proof of stake),
+transactions (v1 finality uses a disclosed 5-of-7 authority committee, a trust and governance dependency with keys kept offline; the v2 design replaces it with bonded proof of stake),
 but on a multi-family post-quantum hybrid: ML-DSA-87 and SLH-DSA-SHAKE-256s for
 signatures, hybrid key encapsulation ML-KEM-1024 and HQC-5 for future v2 addresses,
 SHA3-512/SHAKE256 for hashing, and RandomX for proof of work. The signed 5-of-7

@@ -38,7 +38,7 @@ without a new chain).
 - **21 December 2026** — genesis block "Exode" is fixed in the source (block 0, 1,000,000 BQT over four public addresses).
 - **24 December 2026** — first public repository commit (source code, specification and public documents).
 - **30 December 2026** — the optional block message carried in the coinbase of launch blocks is set to: `US urges companies to accelerate efforts to upgrade encryption — NSA, 30 Dec 2026` (off-consensus data field, `--message`, max 1,024 bytes; it does not change consensus rules).
-- **1 January 2027, 00:00 UTC** (00:00 UK, 01:00 CET) — mining opens on mainnet v1 with the launch fleet BQT-01 to BQT-30 (4 nodes online at opening).
+- **1 January 2027, 00:00 UTC** (00:00 UK, 01:00 CET) — mining opens on mainnet v1 with the initial node set BQT-01 to BQT-30 (4 nodes online at opening).
 
 ## 2. Money and supply
 
@@ -173,10 +173,10 @@ are limited to 6 blocks; a chain contradicting a checkpoint is rejected. This gi
 fast finality and protection against long-range/old-key attacks. **This is the price of
 security in v1:** in exchange for finality that does not depend on hashrate and for
 bounding reorganisations to 6 blocks (protection against long-range and old-key attacks
-while the chain is young and hashpower is low), v1 accepts a disclosed 5-of-7 checkpoint
-federation. The committee is a trust/governance vector — a 5-of-7 quorum can fix finality
+during the early phase when hashpower is low), v1 accepts a disclosed 5-of-7 checkpoint
+federation. The committee is a trust and governance dependency — a 5-of-7 quorum can fix finality
 or reject chains (it cannot spend coins, move funds or forge transactions). Keys are kept
-offline. The v1 committee is a disclosed trust/governance centralisation vector; replacing
+offline. The v1 committee is a disclosed trust and governance centralisation trade-off; replacing
 it with the v2 proof-of-stake finality tier (economic finality with slashing) is the
 stated plan. That tier is **not active** in v1 and will require testnet rehearsal and audit.
 
@@ -202,7 +202,7 @@ disclosed genesis.
 **When does mining start?**
 
 1 January 2027 at 00:00 UK time (00:00 UTC, 01:00 CET, epoch 1798761600), enforced by
-the mining gate in the node launcher. The launch fleet is 30 dedicated full nodes
+the mining gate in the node launcher. The initial node set is 30 dedicated full nodes
 (BQT-01 to BQT-30): 4 online at opening (BQT-01 to BQT-04), 26 added progressively.
 Anyone can run a node and mine from the first block.
 
@@ -218,7 +218,7 @@ clearnet mirror.
 **Can I run a node?**
 
 Yes — MIT code, no account, no permission. It binds to loopback and can sync directly
-over TCP, via Tor SOCKS5 or via I2P SAM v3. After the 30-node launch fleet, additional
+over TCP, via Tor SOCKS5 or via I2P SAM v3. After the 30-node initial node set, additional
 nodes are intended to be operated by humans and autonomous software agents, with no
 fixed upper bound. Wallet tooling is CLI (`nq_wallet`, `nq_node`); hardware-wallet
 integration and a GUI are not implemented yet.
@@ -246,7 +246,7 @@ These are the questions the project itself would ask if reviewing BitQuantique:
 4. **Throughput** — ~1.5 TPS unbatched at a 10-minute target because hybrid PQ
    signatures are large; batching helps, a layer-2 or aggregation design is future work.
 5. **Checkpoint committee** — 5-of-7 authorities are a finality and governance
-   centralisation vector; the v2 PoS slashing tier is specified, not active.
+   centralisation trade-off; the v2 PoS slashing tier is specified, not active.
 6. **PoW quantum caveat** — RandomX mining itself is classical, not quantum-resistant.
 7. **Privacy** — v1 is transparent (no confidential amounts/addresses); v2/v3 privacy
    designs are planned, not shipped.
@@ -255,7 +255,7 @@ These are the questions the project itself would ask if reviewing BitQuantique:
 10. **Decentralisation in practice** — the network starts with 4 boards; real
     decentralisation depends on independent people and agents running nodes and mining.
 11. **Authority committee** — the v1 5-of-7 checkpoint committee is a disclosed
-    centralisation vector (keys kept offline); v2 PoS is intended to replace it.
+    centralisation trade-off (keys kept offline); v2 PoS is intended to replace it.
 12. **Name spelling** — prose uses BitQuantique; the repository name and the fixed
     genesis message use Bitquantique.
 
