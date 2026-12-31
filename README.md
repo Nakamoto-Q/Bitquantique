@@ -12,9 +12,11 @@ cryptography. It does not claim to be a successor to Bitcoin or to be endorsed b
 Satoshi Nakamoto; whether it is useful is for users, miners, node operators and the
 community to decide.
 
-**Zero elliptic curves:** no ECDSA, no secp256k1, no RSA, no classical public-key
-cryptography anywhere — every signature and key exchange is post-quantum hybrid
-(ML-DSA-87 + SLH-DSA-SHAKE-256s, ML-KEM-1024 + HQC-5), and hashing is SHA3-512 / SHAKE256.
+**Zero elliptic curves (protocol cryptography):** no ECDSA, no secp256k1, no RSA, no
+classical public-key cryptography in the chain's own cryptography — signatures are
+hybrid ML-DSA-87 + SLH-DSA-SHAKE-256s, hashing is SHA3-512 / SHAKE256, and hybrid
+key encapsulation ML-KEM-1024 + HQC-5 is implemented and tested for future v2 addresses
+(not used in v1 consensus). External transports (Tor, I2P) keep their own cryptography.
 
 **Genesis allocation:** the 1,000,000 BQT premine (4.55% of maximum supply) is a
 disclosed allocation in four public wallets of 250,000 BQT each with distinct purposes:
@@ -33,7 +35,7 @@ the cost of the work, not on who performs it.
 fleet is 30 dedicated full nodes, BQT-01 to BQT-30: 4 nodes are online at opening (BQT-01 to BQT-04) and nodes are
 added progressively over time, up to 30 (BQT-05 to BQT-30). The software is open source; anyone can mine from the first block.
 
-**Humans and agents, same rules.** No account, no permission, no trusted third party: software agents can hold their own keys, build and sign hybrid post-quantum transactions through JSON-speaking command-line tools, pay hundreds of recipients in one batched transaction, and verify the chain themselves over Tor or I2P. As with any key, the operator remains responsible for protecting the wallet file and its passphrase: post-quantum signatures protect against quantum attacks, not against a compromised host or a leaked passphrase.
+**Humans and agents, same rules.** No account, no permission, no custodian: software agents can hold their own keys, build and sign hybrid post-quantum transactions through JSON-speaking command-line tools, pay hundreds of recipients in one batched transaction, and verify the chain themselves over Tor or I2P. Transactions need no trusted intermediary and keys stay with the holder; finality in v1 relies on a disclosed 5-of-7 authority committee (see FAQ) — a known trust/governance vector, with keys kept offline — that the v2 proof-of-stake design is intended to replace. As with any key, the operator remains responsible for protecting the wallet file and its passphrase: post-quantum signatures protect against quantum attacks, not against a compromised host or a leaked passphrase.
 
 After the launch fleet of 30 nodes (BQT-01 to BQT-30), additional nodes are intended to be operated by autonomous software agents and added progressively over time, with no fixed upper bound: anyone — human or agent — can run a node, the software is open source and needs no account or permission.
 
@@ -42,16 +44,16 @@ After the launch fleet of 30 nodes (BQT-01 to BQT-30), additional nodes are inte
 **Community FAQ and open review questions:** [`FAQ.md`](FAQ.md) — https://nakamoto-q.github.io/Bitquantique/faq.html  
 **Live network monitor (read-only, Tor onion service; open in Tor Browser):** `http://xs6zhgm74voo2qc5tkwwhy3n2nz7uusggp47pqic7vbdb6np7lz5ilid.onion/` — shows which BQT-01..BQT-30 nodes are online, network height, mining armed/not armed and public totals; no IP addresses, no wallet addresses
 
-The complete technical specification is in [`chain/SPEC.md`](chain/SPEC.md). The public
+The complete technical specification is in [`chain/SPEC.md`](chain/SPEC.md); the v2 design draft is in [`chain/SPEC_V2.md`](chain/SPEC_V2.md). The public
 whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF
 ([`docs/whitepaper.pdf`](docs/whitepaper.pdf)); the security-focused document is
 [`SECURITY.html`](SECURITY.html).
 
 ## Provenance and integrity
 
-- Reference release: [v0.1.0](https://github.com/Nakamoto-Q/Bitquantique/releases/tag/v0.1.0) — immutable, SSH-signed tag (verified on GitHub).
-- [`SHA256SUMS`](SHA256SUMS): SHA-256 manifest of the v0.1.0 snapshot (tracked files at that tag).
-- [`SHA256SUMS.ots`](SHA256SUMS.ots): OpenTimestamps proof anchoring the manifest in Bitcoin (block 981,474).
+- Reference release: [v0.1.0](https://github.com/Nakamoto-Q/Bitquantique/releases/tag/v0.1.0) — SSH-signed tag (verified on GitHub).
+- [`SHA256SUMS.v0.1.0`](SHA256SUMS.v0.1.0) and [`SHA256SUMS.v0.1.0.ots`](SHA256SUMS.v0.1.0.ots): archived manifest of the v0.1.0 snapshot with its OpenTimestamps proof anchored in Bitcoin (block 981,474), unchanged.
+- [`SHA256SUMS`](SHA256SUMS) and [`SHA256SUMS.ots`](SHA256SUMS.ots): SHA-256 manifest of the current `main` snapshot; its OpenTimestamps proof is freshly stamped and completes once the calendar attestation is upgraded to a Bitcoin block.
 
 ## Repository layout
 
@@ -67,7 +69,7 @@ whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF
 │   ├── keys_public.json       public keys, addresses, and amounts for the 4 genesis outputs
 │   └── authorities_public.json public keys for the 7 finality authorities
 ├── docs/                      public website sources (GitHub Pages)
-├── tools/                     Python key encapsulation/envelope utilities and sync helper
+├── tools/                     Python wallet/authority encryption tools, sync helper and mining-guard tests
 └── chain/                     C++20 node, consensus, cryptography, P2P, and tests
     ├── README.md              build, test, fuzzing, and node usage
     ├── SPEC.md                full protocol specification
@@ -81,24 +83,31 @@ whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF
 
 ## Status and limitations
 
-- **Experimental**: the project is under active development and is not a launched public
-  network. Local operation uses loopback TCP transport (regtest-style setup).
+- **Experimental, unaudited**: the project is under active development. Mainnet v1 opens
+  on 1 January 2027 at 00:00 UTC (00:00 UK, 01:00 CET) as an experimental, unaudited
+  public network: 4 nodes (BQT-01..BQT-04) online at opening, up to 30 (BQT-05..BQT-30)
+  added progressively. Do not store meaningful value until an independent external
+  security audit is complete.
 - **Not audited**: the cryptographic design, consensus rules, and implementation have not
   yet undergone an independent external security audit.
 - **PoW limit**: `pow_limit = 0x1e0fffff` on mainnet; unit tests run with the dev limit
   `0x207fffff`.
-- **No public network yet**: initial synchronization, Tor/SOCKS5 and I2P (SAM v3)
-  support are implemented locally; two libFuzzer campaigns completed — 24 h (24 workers,
-  14,586,873,440 executions) and 72 h (25 workers, 46,754,432,987 executions), 61,341,306,427
-  executions in total, 0 crash, 0 artifact; external audit remains future work.
+- **Public network and transport**: initial synchronization, Tor/SOCKS5 and I2P (SAM v3)
+  support are implemented; a read-only Tor monitor is published; two libFuzzer campaigns
+  completed — 24 h (24 workers, 14,586,873,440 executions) and 72 h (25 workers,
+  46,754,432,987 executions), 61,341,306,427 executions in total, 0 crash, 0 artifact;
+  external audit remains future work.
 - **Post-quantum hybrid design**: critical functions combine two independent
   cryptographic families and verify both components (never OR):
   - signatures: ML-DSA-87 AND SLH-DSA-SHAKE-256s;
-  - key exchange: ML-KEM-1024 AND HQC-5;
+  - key encapsulation (implemented for future v2 addresses, not used in v1 consensus):
+    ML-KEM-1024 AND HQC-5;
   - hashing: SHA3-512 / SHAKE256;
   - proof of work: RandomX.
 - **No elliptic curves**: no ECDSA, ECDH, secp256k1, P-256, Ed25519, or RSA/DH
-  primitives are used.
+  primitives are used in the protocol's own code and formats (the guard script scans
+  `chain/src`, `chain/tools`, `chain/tests`, `chain/fuzz`); Tor and I2P are external
+  transports with their own cryptography.
 - **Quantum margin**: breaking a key needs about 2^128 = 3.40×10^38 generic quantum
   operations — even with 10 billion quantum robots at ~7.8 iterations/s each, about
   10 billion times the age of the Universe (13.8 billion years); generic bound only
@@ -150,7 +159,7 @@ Specific verification helpers:
 cd chain
 ./tools/check_guards.sh
 ./fuzz/run_local.sh 10          # 10 seconds per libFuzzer target
-./formal/cbmc/run_cbmc.sh       # CBMC formal proofs
+./formal/cbmc/run_cbmc.sh       # 28 CBMC bounded model-checking checks
 ```
 
 ## Local node
@@ -174,8 +183,9 @@ Optional SOCKS5 (Tor) and I2P SAM v3 connections:
 ## Warning
 
 This is experimental research software. Do not use it to store or transact real value
-until the code has been independently audited and a public network has been formally
-launched. Nothing in this repository is financial advice or a promise of return.
+until the code has been independently audited. Mainnet v1 opens on 1 January 2027 at
+00:00 UTC as an experimental, unaudited network. Nothing in this repository is financial
+advice or a promise of return.
 
 ## License
 

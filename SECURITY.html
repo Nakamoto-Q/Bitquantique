@@ -118,11 +118,13 @@ direct payments without a financial institution or trusted third party. We propo
 blockchain, opened by the genesis block “Exode”, that pursues the idea of a peer-to-peer
 electronic cash system in which all critical functions combine two independent
 cryptographic families, verified simultaneously: ML-DSA-87 <span class="op">and</span>
-SLH-DSA-SHAKE-256s signatures, ML-KEM-1024 <span class="op">and</span> HQC-5 key
-exchange, SHA3-512/SHAKE256 hashing, and RandomX proof of work. No elliptic curve is
+SLH-DSA-SHAKE-256s signatures, hybrid key encapsulation ML-KEM-1024 <span class="op">and</span>
+HQC-5 (implemented for future v2 addresses; not used in v1 consensus), SHA3-512/SHAKE256 hashing, and RandomX proof of work. No elliptic curve is
 used. Finality is provided by checkpoints signed by a 5-of-7 authority quorum every 100
 blocks, which bounds any reorganization to 6 blocks and makes any rewrite beyond the
-last checkpoint impossible, regardless of hashrate. Block 0 “Exode” distributes
+last checkpoint impossible, regardless of hashrate. The v1 committee is a disclosed
+trust/governance centralisation vector (keys kept offline); the v2 design replaces it
+with bonded proof of stake. Block 0 “Exode” distributes
 1,000,000 BQT over four addresses; issuance follows a Bitcoin-like curve capped at
 21,999,999.9769 BQT. We give the primitives, formats, conservation invariants, and
 security bounds, then describe the verification status of the code.</p>
@@ -194,7 +196,8 @@ codes, specification 5.1). For a public key <i>pk</i> = <i>pk<sub>A</sub></i> �
 &nbsp;&nbsp; <i>ss</i> <span class="op">=</span> trunc<sub>32</sub>(<i>H</i><sub>“NQ-KEM-v1”</sub>(<i>ss<sub>A</sub></i> ‖ <i>ss<sub>B</sub></i>)).</p>
 <p>The hybrid public key measures 1,568 + 7,237 = 8,805 bytes, the ciphertext
 1,568 + 14,421 = 15,989 bytes, and the shared secret 32 bytes. Recovering <i>ss</i>
-requires breaking both components.</p>
+requires breaking both components. This key encapsulation is implemented and tested for
+future v2 one-time addresses; v1 transactions use signatures only.</p>
 
 <h3>2.3 Addresses</h3>
 <p>An address is derived from the full hybrid public key:</p>
@@ -215,9 +218,9 @@ server or in code.</p>
 
 <h3>2.5 No elliptic curves</h3>
 <p>The chain uses neither ECDSA, ECDH, secp256k1, P-256, Ed25519, nor pairings.
-Elliptic-curve discrete-logarithm attacks — including the cube-root <i>n</i><sup>1/3</sup>
-attacks with precomputation mentioned in 2026 against P-256 or Curve25519 — are therefore
-irrelevant here: there is no curve point to attack. The only assumptions are those of
+Elliptic-curve discrete-logarithm attacks (including recent precomputation-based results
+against P-256 or Curve25519) are therefore irrelevant here: there is no curve point to
+attack. Tor and I2P are external transports with their own cryptography. The only assumptions are those of
 Euclidean lattices (ML-DSA, ML-KEM), error-correcting codes (HQC), and hashing
 (SLH-DSA, SHA3-512).</p>
 
@@ -238,7 +241,7 @@ carries a witness (<i>pk</i>, <i>σ</i>). Each output carries a value and an add
 <span class="op">∧</span> Verify(<i>pk</i>, <i>h<sub>j</sub></i>, <i>σ</i>) <span class="op">=</span> 1.</p>
 <p>A transaction with 1 input / 2 outputs occupies about 37.2 KB (witness of 37,075 B);
 a transaction with 2 inputs occupies about 74 KB. The block size is limited to 32 MiB
-(≈ 400 simple transactions per block). Dust is fixed at 546 base units. A coinbase
+(≈ 899 simple transactions, or ≈ 450 two-input transactions, per block). Dust is fixed at 546 base units. A coinbase
 output is spendable only from height <i>h</i> + 100.</p>
 <p>Each block contains exactly one coinbase transaction, in first position, without a
 witness, and no other. The coinbase may claim at most:</p>
@@ -360,7 +363,8 @@ identity). The signed message is:</p>
 <i>H</i><sub>“NQ-CHECKPOINT-v1”</sub>(<i>height</i><sub>be64</sub> ‖ <i>B</i>).</p>
 <p>Each signature is hybrid (34,419 B). A checkpoint is valid only if at least 5 distinct
 signer indices provide a valid signature; a duplicated index is rejected, which
-prevents counting the same authority twice. The finality rules are:</p>
+prevents counting the same authority twice. The v1 committee is a disclosed
+trust/governance vector (keys kept offline); v2 replaces it. The finality rules are:</p>
 <ul>
   <li>reorganization is allowed up to 6 blocks below the tip:
   <i>fork</i> ≥ <i>tip</i> − 6; beyond that, the branch is rejected;</li>
@@ -403,8 +407,8 @@ allowed. The coinbase output is spendable only after 100 blocks, which protects 
 network against recent reorganizations.</p>
 <p>At low hashrate at startup, the initial difficulty is low: an early miner obtains
 blocks at lower marginal cost. This is a structural difficulty advantage, not a promise
-of return. At this stage mining is local (regtest) and no public network is open; the
-advantage exists only at launch and depends on the starting rules (initial difficulty,
+of return. Mainnet v1 opens on 1 January 2027 at 00:00 UTC as an experimental, unaudited
+network; the advantage exists only at launch and depends on the starting rules (initial difficulty,
 disclosed premine, no hidden allocation, no automatic sale).</p>
 
 <h2>8. Monetary policy and conservation</h2>
@@ -457,7 +461,7 @@ SHA3-512. Table 2 summarizes resilience per function.</p>
 <table>
   <tr><th>Function</th><th>Component A</th><th>Component B</th><th>If A falls</th><th>If hashing falls</th></tr>
   <tr><td>Signature</td><td>ML-DSA-87 (lattices)</td><td>SLH-DSA-SHAKE-256s (hashing)</td><td>B holds</td><td>nothing holds</td></tr>
-  <tr><td>Key exchange</td><td>ML-KEM-1024 (lattices)</td><td>HQC-5 (codes)</td><td>B holds</td><td>—</td></tr>
+  <tr><td>Key encapsulation (v2)</td><td>ML-KEM-1024 (lattices)</td><td>HQC-5 (codes)</td><td>B holds</td><td>—</td></tr>
   <tr><td>Hashing</td><td>SHA3-512 / SHAKE256</td><td>—</td><td>—</td><td>root hypothesis</td></tr>
   <tr><td>Proof of work</td><td>RandomX (CPU, anti-ASIC)</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
@@ -502,8 +506,8 @@ at the first check, so <code>fuzz_sig</code> barely exercises hybrid verificatio
 SLH-DSA-SHAKE-256s verification path; a clean fuzzing pass is not a formal proof —
 verification remains covered by tests, CBMC and the future external audit. Static analysis: cppcheck 2.23 and clang-tidy (LLVM 22) clean on
 the source code and tools; zero-ECC guard script
-(<span class="mono">tools/check_guards.sh</span>); CBMC 6.11.0 with strict
-anti-overflow/UB flags: <b>28 <i>VERIFICATION SUCCESSFUL</i> proofs</b> — 6 on monetary
+(<span class="mono">tools/check_guards.sh</span>); CBMC 6.11.0 bounded model checking
+(unwind-bounded) with strict anti-overflow/UB flags: <b>28 <i>VERIFICATION SUCCESSFUL</i> properties</b> — 6 on monetary
 arithmetic (<span class="mono">src/monetary.cpp</span>) and 22 on critical rules
 (<span class="mono">src/rules.cpp</span>: UTXO/fees, coinbase maturity and reward,
 reorg ≤ 6, checkpoint monotonicity, 5/7 quorum and unique signers, dust, relay fee rate
@@ -512,10 +516,11 @@ comparison and chainwork without overflow).</p>
 <p>Assumed limitations of v1: hashing security is the root hypothesis; finality is a
 5-of-7 federation (3 compromised keys bring down finality); the proof-of-work target is
 set to 0x1e0fffff on mainnet (0x207fffff reserved for development tests); confidentiality is none.
-The network remains local (loopback, BQT1 TCP transport): initial synchronization,
-SOCKS5 (Tor) and I2P (SAM v3) clients are done, two fuzzing campaigns completed (24 h + 72 h,
-61.34 billion executions in total, 0 crash, 0 artifact); consensus vectors and external audit
-remain to be done before any public opening. A local CI
+The software provides loopback, BQT1 TCP, Tor SOCKS5 and I2P (SAM v3) transports; a launch
+fleet of 30 nodes (BQT-01..BQT-30, 4 online at opening) and a read-only Tor monitor are
+operated for the 1 January 2027 00:00 UTC opening; two fuzzing campaigns completed
+(24 h + 72 h, 61.34 billion executions in total, 0 crash, 0 artifact); consensus vectors
+and an independent external audit remain required before meaningful value is stored. A local CI
 (<span class="mono">chain/tools/ci_local.sh</span>) covers the zero-ECC guard, Release,
 ASan/UBSan, fuzzing and CBMC. CBMC covers monetary arithmetic and critical rules;
 full consensus invariant modeling and a complete formal proof (Lean 4 proof assistant)
@@ -523,8 +528,11 @@ are consolidation tracks.</p>
 
 <h2>12. Conclusion</h2>
 <p>We have proposed a peer-to-peer electronic cash system whose security relies on no
-elliptic curve and no trusted third party, but on a multi-family post-quantum hybrid:
-ML-DSA-87 and SLH-DSA-SHAKE-256s for signatures, ML-KEM-1024 and HQC-5 for key exchange,
+elliptic curve in its protocol cryptography and no trusted third party for keys or
+transactions (v1 finality uses a disclosed 5-of-7 authority committee, a trust/governance
+vector with keys kept offline; the v2 design replaces it with bonded proof of stake),
+but on a multi-family post-quantum hybrid: ML-DSA-87 and SLH-DSA-SHAKE-256s for
+signatures, hybrid key encapsulation ML-KEM-1024 and HQC-5 for future v2 addresses,
 SHA3-512/SHAKE256 for hashing, and RandomX for proof of work. The signed 5-of-7
 checkpoints bound reorganizations to 6 blocks and make finality independent of hashrate;
 the monetary policy, Bitcoin-like, is capped at 21,999,999.9769 BQT; conservation
@@ -532,8 +540,8 @@ invariants and security bounds are explicit and verified by the test suite. The
 cryptographic foundation, consensus, mempool, wallet, P2P network, and local TCP
 transport are tested; initial synchronization, SOCKS5 (Tor) and I2P (SAM v3) clients are
 integrated; two fuzzing campaigns completed (24 h + 72 h, 61.34 billion executions in total,
-0 crash, 0 artifact); consensus vectors and an independent external audit before any public
-network remain.</p>
+0 crash, 0 artifact); consensus vectors and an independent external audit before meaningful
+value is stored remain.</p>
 <h2>References</h2>
 <ol class="refs">
   <li>S. Nakamoto, “Bitcoin: A Peer-to-Peer Electronic Cash System”, 2008.</li>

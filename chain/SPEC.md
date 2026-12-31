@@ -3,7 +3,7 @@
 > **Project: NAKAMOTO-Q · Chain: BitQuantique · Unit: BQT · Block 0: “Exode”**
 >
 > Nakamoto's Bitcoin suite, quantum-resistant and **hybrid across multiple families**:
-> a weakening of lattices (such as the Anthropic papers of 11/2026 on ML-KEM/ML-DSA)
+> a weakening of one mathematical family (for example a break of ML-KEM or ML-DSA)
 > does not bring down the chain.
 > Root: `chain/ (in the repository)`
 
@@ -20,25 +20,25 @@ assumptions of the chosen primitives:
 | Quantum (Grover, generic bound) | ≥ **2¹²⁸ quantum operations** |
 | Order of magnitude | 2¹²⁸ ops at 10¹⁵ ops/s ≈ **1.1 × 10¹⁶ years** |
 
-**“Anthropic” resilience**: every critical function combines **two independent
+**Multi-family resilience**: every critical function combines **two independent
 mathematical families**. Breaking one is not enough.
 
 | Function | Component A | Component B | If lattices fall | If hashing falls |
 |---|---|---|---|---|
 | Signature | **ML-DSA-87** (lattices, FIPS 204) | **SLH-DSA-SHAKE-256s** (hashing, FIPS 205) | SLH-DSA holds | nothing holds (root assumption) |
-| Key exchange | **ML-KEM-1024** (lattices, FIPS 203) | **HQC-5** (error-correcting codes, NIST 2025 / FIPS 207 in progress) | HQC holds | — |
+| Key encapsulation (v2; not used in v1 consensus) | **ML-KEM-1024** (lattices, FIPS 203) | **HQC-5** (error-correcting codes, NIST 2025 / FIPS 207 in progress) | HQC holds | — |
 | Hashing | **SHA3-512 / SHAKE256** (FIPS 202) | — | — | — |
 
 > Falcon is abandoned: not finalized (FIPS 206 in progress), floating-point based
 > (non-deterministic signatures), and from the same “lattice” family as ML-DSA
 > — it adds nothing against a weakness of lattices. `FALCON-2048` does not exist.
 
-### Why no elliptic curve (P-256 alerts, end of 2026)
+### Why no elliptic curve
 
-The December 2026 alerts on P-256 (cube-root attack `n^(1/3)` with massive
-precomputation, NSA advisory of 02/12/2026, doubts about Curve25519) **do not affect
-NAKAMOTO-Q**: the chain uses **no** elliptic curve (neither ECDSA, nor ECDH,
-nor secp256k1, nor P-256, nor Ed25519, nor pairings).
+Recent reports of accelerated attacks on classical elliptic curves (P-256, Curve25519)
+**do not affect NAKAMOTO-Q**: the chain uses **no** elliptic curve in its protocol
+cryptography (neither ECDSA, nor ECDH, nor secp256k1, nor P-256, nor Ed25519, nor
+pairings). Tor and I2P are external transports with their own cryptography.
 
 - All critical functions are post-quantum **and hybrid**: if the problems on lattices
   (ML-DSA, ML-KEM) collapse, SLH-DSA (hashing) and HQC (error-correcting codes) still
@@ -86,11 +86,11 @@ Rules:
 Tx = version | inputs[] | outputs[] | locktime
 input  = txid(64 B) | vout(u32) | sequence(u32) | witness
 witness = hybrid_pk(2,656 B) | hybrid_sig(34,419 B)        ≈ 37,075 B / input
-output = value(i64) | script_pubkey = OP_P2QPKH | address(64 B; displayed as bqt1… Bech32m or hex)
+output = value(i64) | script_pubkey = OP_P2QPKH | address(64 B; displayed as bqt1… Bech32m-style or hex, 113 characters — beyond BIP-350's 90-character witness limit)
 ```
 
 - A 1-input / 2-output tx is ≈ **37.2 KB**; 2 inputs ≈ 74 KB.
-- **Block size: 32 MB** (weight), i.e. ~400 simple tx/block.
+- **Block size: 32 MB** (weight), i.e. ~899 simple tx/block (or ~450 two-input tx/block).
 - Fee: `sum(inputs) − sum(outputs)`; dust = 546 base units.
 - Coinbase maturity: 100 blocks.
 - Script: `P2QPKH` (hybrid verification), `HTLC` = SHA3-512 hashlock + `CLTV`/`CSV`.
@@ -138,8 +138,9 @@ output = value(i64) | script_pubkey = OP_P2QPKH | address(64 B; displayed as bqt
     checkpoint** (no deep double-spend, no reorg > 6 blocks);
   - they can still **censor** or make reorgs ≤ 6 blocks (double-spend bounded to
     ~1 h) → hence waiting for the checkpoint on significant amounts;
-  - security rests on **5 honest authorities out of 7**: keys separated geographically,
-    offline, never on the same machine; if ≥ 3 keys are compromised, finality falls;
+  - security rests on **5 honest authorities out of 7**: keys are kept offline; the v1
+    committee is a disclosed centralisation vector; if ≥ 3 keys are compromised,
+    finality falls;
   - **v2 planned**: hybrid PoW + PoS finality with slashing (2/3 of stake) to make
     a 51% attack economically irrational without federation. The 5/7 federation is
     the v1 tier, acknowledged and replaceable by soft fork.
@@ -177,7 +178,7 @@ output = value(i64) | script_pubkey = OP_P2QPKH | address(64 B; displayed as bqt
 | `MAX_MONEY` | `22,000,000 × 10⁸` = 2,200,000,000,000,000 (fits in int64) |
 | Premine (block 0) | `1,000,000 × 10⁸` distributed over **4 public wallets × 250,000** (offline keys); disclosed purposes: protocol development, security/audits, ecosystem, long-term founder reserve |
 | Issuance | from block 1: 50 units/block, /2 every 210,000 blocks, eras aligned on block 1 |
-| Termination | after 64 eras (≈ block 13,440,001) |
+| Termination | subsidy reaches zero after 33 halvings (block 6,930,001, about 132 years); the implementation loop bound is 64 eras |
 | Actual total issued | **21,999,999.9769** (the 22M cap is never reached or exceeded) |
 | Invariants | each output ∈ [0, MAX_MONEY]; sum outputs ≤ MAX_MONEY; sum inputs ≥ sum outputs; checked arithmetic (no overflow) |
 | Coinbase maturity | 100 blocks |
@@ -193,7 +194,7 @@ Genesis message: `Exode - Bitquantique genesis - 21/12/2026 - quantum-resistant 
 ## 6. Confidentiality (outside v1)
 
 - v1: **none** (amounts and addresses are public, like Bitcoin).
-- v2: one-time addresses derived by hybrid KEM (ML-KEM-1024 + HQC-5).
+- v2: one-time addresses derived by hybrid KEM (ML-KEM-1024 + HQC-5); the KEM is implemented and tested, not used in v1 consensus.
 - v3 (research): hidden amounts via commitments + zk-STARK proof (proofs
   = 45-60 KB, not 500-800 B; Winterfell requires explicit ZK mode).
 - Dandelion++: deferred (research, no production code).
@@ -210,10 +211,10 @@ Genesis message: `Exode - Bitquantique genesis - 21/12/2026 - quantum-resistant 
   rejected, block with invalid sig rejected, block with two components one of which is
   fake rejected.
 - libFuzzer fuzzing 24 h+ (parse tx/blocks, verify signatures), ASan/UBSan, cppcheck,
-  clang-tidy; bounded CBMC proofs (`formal/cbmc`, symbolic inputs,
-  anti-overflow/UB guard): 6 on monetary arithmetic + 22 on critical rules
+  clang-tidy; bounded CBMC model-checking checks (`formal/cbmc`, symbolic inputs,
+  unwind-bounded, anti-overflow/UB guard): 6 on monetary arithmetic + 22 on critical rules
   (UTXO/fees, finality/quorum, mempool, compact target/retarget/chainwork);
-  external audit before public network.
+  independent external audit before meaningful value is stored.
 - Limit: “proving” the absence of bugs is impossible; we prove the invariants
   and actively search for violations.
 

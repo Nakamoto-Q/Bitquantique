@@ -6,9 +6,9 @@ Full spec: [`SPEC.md`](SPEC.md).
 - **BitQuantique** chain, unit **BQT** (NAKAMOTO-Q project).
 - Block 0 = **Exode** (premine 1,000,000 BQT over 4 public wallets × 250,000 BQT; disclosed purposes: protocol development, security/audits, ecosystem, long-term founder reserve; keys offline). Launch is open from the first block; early author mining is disclosed (addresses/totals published).
 - Signatures: **ML-DSA-87 AND SLH-DSA-SHAKE-256s** (both verified).
-- KEM: **ML-KEM-1024 AND HQC-5** (secrets combined by SHA3-512).
+- KEM: **ML-KEM-1024 AND HQC-5** (secrets combined by SHA3-512; implemented and tested for future v2 addresses, not used in v1 consensus).
 - Hashing: **SHA3-512 / SHAKE256**.
-- Proof: `passed=1321 failed=0` (Release tests; ASan/UBSan included).
+- Proof: `passed=1714 failed=0` (1,714 checks in Release and under ASan/UBSan).
 
 ## Current status
 
@@ -37,8 +37,8 @@ Full spec: [`SPEC.md`](SPEC.md).
 | Persistence + node CLI | `src/storage.*`, `tools/nq_node.cpp` | ✅ tested (atomic state.dat, validated replay, init/mine/balance/utxos/submit-tx/checkpoint) |
 | Wallet `create` | `tools/nq_wallet.cpp` | ✅ tested (generation + encryption + reload) |
 | Tor / I2P + initial sync | `src/p2p.*`, `src/transport.*`, `nq_node connect --socks5 --i2p-sam` | ✅ initial sync (GetBlocks/GetHeaders/Headers, bounded batches, auto on handshake, real TCP); ✅ SOCKS5 client (Tor, `.onion`); ✅ I2P SAM v3 client (transient session + STREAM CONNECT, mock bridge tests) |
-| Fuzzing / static analysis | `fuzz/`, `tools/check_guards.sh` | ✅ libFuzzer 4 targets + cppcheck/clang-tidy (first 24 h campaign: 14,586,873,440 execs, 0 crash, 0 artifact; next 72 h campaign planned 28–30/12) |
-| CBMC formal verification | `formal/cbmc/` | ✅ 28 symbolic `VERIFICATION SUCCESSFUL` proofs: `monetary.cpp` (6: money range, subsidies, outputs, conservation) + `rules.cpp` (22: UTXO/fees, finality/quorum, mempool, compact target/retarget/chainwork) |
+| Fuzzing / static analysis | `fuzz/`, `tools/check_guards.sh` | ✅ 6 libFuzzer targets + cppcheck/clang-tidy (24 h campaign: 14,586,873,440 execs; 72 h campaign: 46,754,432,987 execs; total 61,341,306,427 execs, 0 crash, 0 artifact, 0 OOM) |
+| CBMC bounded model checking | `formal/cbmc/` | ✅ 28 unwind-bounded symbolic `VERIFICATION SUCCESSFUL` properties: `monetary.cpp` (6: money range, subsidies, outputs, conservation) + `rules.cpp` (22: UTXO/fees, finality/quorum, mempool, compact target/retarget/chainwork) |
 
 **v2 (design draft, not implemented, not activated):** hybrid PoW + PoS finality with
 slashing (≥ 2/3 of active stake) replacing the 5/7 committee — see
@@ -75,10 +75,10 @@ libFuzzer fuzzing (clang with fuzzer runtime, disposable `build-fuzz/`):
 ./fuzz/run_local.sh 10   # 10 s per target (fuzz_p2p, fuzz_tx, fuzz_block, fuzz_sig)
 ```
 
-CBMC formal verification (6.11.0, `goto-cc` + `cbmc --bounds-check --pointer-check --memory-leak-check --signed-overflow-check --unsigned-overflow-check --div-by-zero-check --conversion-check`):
+CBMC bounded model checking (6.11.0, `goto-cc` + `cbmc --bounds-check --pointer-check --memory-leak-check --signed-overflow-check --unsigned-overflow-check --div-by-zero-check --conversion-check`):
 
 ```bash
-./formal/cbmc/run_cbmc.sh   # 28 proofs on the real src/monetary.cpp + src/rules.cpp
+./formal/cbmc/run_cbmc.sh   # 28 bounded checks on the real src/monetary.cpp + src/rules.cpp
 ```
 
 Static analysis + zero-ECC guard:

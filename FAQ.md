@@ -27,6 +27,12 @@ or return.
 The pseudonymous author/account **NAKAMOTO-Q**. No personal identity, no company and
 no personal data are published. The project is open to review by anyone.
 
+**How is the name written?**
+
+In the documentation the name is written **BitQuantique**. The repository name and the
+fixed genesis message use the spelling **Bitquantique** (the genesis message cannot change
+without a new chain).
+
 ## 2. Money and supply
 
 | Item | Value |
@@ -84,8 +90,7 @@ simple 1-input / 2-output transaction is ≈37,323 bytes. With a 32 MiB block an
 **1.5 transactions per second** for unbatched payments. That is lower than Bitcoin's
 classic on-chain throughput, and it is the price of verifying both ML-DSA-87 and
 SLH-DSA-SHAKE-256s on every input. This trade-off is stated, not hidden; published
-research on post-quantum Bitcoin designs finds the same order of magnitude for
-standardised PQ signatures.
+research reports the same order of magnitude for standardised PQ signatures.
 
 For payments at scale, **batched transactions** are supported: one transaction can pay
 many recipients, at ~76 bytes per extra output (up to the 1 MiB standard relay
@@ -117,19 +122,22 @@ not active.
 Everything is post-quantum hybrid and both halves are verified:
 
 - signatures: **ML-DSA-87 AND SLH-DSA-SHAKE-256s** (two independent families);
-- key exchange: **ML-KEM-1024 AND HQC-5** (used for future address/v2 work);
+- key encapsulation: **ML-KEM-1024 AND HQC-5** (implemented and tested for future address/v2 work; not used in v1 consensus);
 - hashing: **SHA3-512 / SHAKE256**;
 - proof of work: **RandomX** (memory-hard, CPU-oriented);
-- **zero elliptic curves**: no ECDSA, secp256k1, Ed25519, RSA or classical DH anywhere;
-  a guard script rejects any elliptic-curve primitive.
+- **zero elliptic curves**: no ECDSA, secp256k1, Ed25519, RSA or classical DH in the
+  protocol's own code and formats — a guard script scans `chain/src`, `chain/tools`,
+  `chain/tests` and `chain/fuzz` and rejects any elliptic-curve token; Tor and I2P are
+  external transports with their own cryptography.
 
 **Has it been tested and reviewed?**
 
-Published by the project (all reproducible from the repository):
+Published by the project (tests, CBMC harnesses and fuzz targets are reproducible from the repository):
 - **1,714 C++ checks** pass in Release and under ASan/UBSan, 0 failure;
-- **28 CBMC 6.11.0 formal proofs** with strict overflow/UB flags (monetary arithmetic
-  and critical consensus rules: fees, maturity, reorg ≤ 6, quorum, dust, sigops,
-  retarget clamp, 256-bit arithmetic);
+- **28 CBMC 6.11.0 bounded model-checking properties** (`VERIFICATION SUCCESSFUL`,
+  unwind-bounded) with strict overflow/UB flags (monetary arithmetic and critical
+  consensus rules: fees, maturity, reorg ≤ 6, quorum, dust, sigops, retarget clamp,
+  256-bit arithmetic);
 - **two libFuzzer campaigns**: 24 h (14,586,873,440 executions) and 72 h
   (46,754,432,987 executions), **61,341,306,427 executions total, 0 crash, 0 artifact**;
 - cppcheck and clang-tidy clean on `src/` and `tools/`; zero-ECC guard in CI; 30 Python
@@ -138,7 +146,7 @@ Published by the project (all reproducible from the repository):
 **Has it been independently audited?**
 
 **No.** The code has **not yet** undergone an independent external security audit. The
-README, whitepaper and security document say so explicitly. Tests, formal proofs and
+README, whitepaper and security document say so explicitly. Tests, CBMC checks and
 fuzzing are strong engineering controls, not a substitute for an external audit. One
 stated use of the genesis allocation is to fund audits and a bug bounty. Treat v1 as
 experimental software and do not risk funds you cannot afford to lose.
@@ -157,9 +165,9 @@ hybrid signatures); a new node anchors on the signed genesis checkpoint; reorgan
 are limited to 6 blocks; a chain contradicting a checkpoint is rejected. This gives
 fast finality and protection against long-range/old-key attacks. Honest trade-off: the
 committee is a trust/governance vector — a 5-of-7 quorum can fix finality or reject
-chains (it cannot spend coins). Keys are offline. A proof-of-stake finality tier with
-slashing is specified for v2 but is **not active** in v1 and will require testnet
-rehearsal and audit.
+chains (it cannot spend coins). Keys are kept offline. The v1 committee is a disclosed trust/governance centralisation
+vector; replacing it with the v2 proof-of-stake finality tier is the stated plan. That
+tier with slashing is **not active** in v1 and will require testnet rehearsal and audit.
 
 **Anti-DoS / network safety**
 
@@ -206,7 +214,9 @@ integration and a GUI are not implemented yet.
 
 **Wallets and keys**
 
-Addresses use Bech32m `bqt1…`; wallet files are encrypted with scrypt + AES-256-GCM;
+Addresses use a Bech32m checksum and a 64-byte payload rendered as a 113-character `bqt1…`
+string (longer than BIP-350's 90-character witness limit: the checksum is Bech32m, the
+length is a project extension); wallet files are encrypted with scrypt + AES-256-GCM;
 passphrases are never stored in the repository. Back up the encrypted wallet and
 passphrase offline. Signatures protect against quantum attacks, not against a
 compromised host or a leaked passphrase.
@@ -233,6 +243,10 @@ These are the questions the project itself would ask if reviewing BitQuantique:
 9. **Wallet ecosystem** — CLI only, no hardware signer, no mobile/desktop GUI yet.
 10. **Decentralisation in practice** — the network starts with 4 boards; real
     decentralisation depends on independent people and agents running nodes and mining.
+11. **Authority committee** — the v1 5-of-7 checkpoint committee is a disclosed
+    centralisation vector (keys kept offline); v2 PoS is intended to replace it.
+12. **Name spelling** — prose uses BitQuantique; the repository name and the fixed
+    genesis message use Bitquantique.
 
 ## 7. How to verify rather than trust
 
@@ -242,7 +256,7 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=/usr/local -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ./build/nq_tests                 # expected: 1,714 checks, 0 failure
 ./tools/check_guards.sh          # zero-ECC guard
-./formal/cbmc/run_cbmc.sh        # 28 CBMC proofs
+./formal/cbmc/run_cbmc.sh        # 28 CBMC bounded checks
 ./fuzz/run_local.sh 10           # short libFuzzer pass
 ```
 
