@@ -33,6 +33,13 @@ In the documentation the name is written **BitQuantique**. The repository name a
 fixed genesis message use the spelling **Bitquantique** (the genesis message cannot change
 without a new chain).
 
+**What is the launch timeline?**
+
+- **21 December 2026** — genesis block "Exode" is fixed in the source (block 0, 1,000,000 BQT over four public addresses).
+- **24 December 2026** — first public repository commit (source code, specification and public documents).
+- **30 December 2026** — the optional block message carried in the coinbase of launch blocks is set to: `US urges companies to accelerate efforts to upgrade encryption — NSA, 30 Dec 2026` (off-consensus data field, `--message`, max 1,024 bytes; it does not change consensus rules).
+- **1 January 2027, 00:00 UTC** (00:00 UK, 01:00 CET) — mining opens on mainnet v1 with the launch fleet BQT-01 to BQT-30 (4 nodes online at opening).
+
 ## 2. Money and supply
 
 | Item | Value |
