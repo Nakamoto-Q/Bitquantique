@@ -45,3 +45,4 @@ Experimental; not yet audited; mainnet v1 opens 1 Jan 2027 00:00 UTC as an exper
 - Static analysis: cppcheck + clang-tidy clean; zero-ECC guard script
 - FAQ / open review questions: https://github.com/Nakamoto-Q/Bitquantique/blob/main/FAQ.md (web: /faq.html)
 - Live network monitor (read-only, Tor onion service, Tor Browser required; no IP or wallet addresses): http://xs6zhgm74voo2qc5tkwwhy3n2nz7uusggp47pqic7vbdb6np7lz5ilid.onion/
+- Qhost-01 node status (read-only, Tor onion service, Tor Browser required; node only, no IP or wallet addresses): http://523opdazwxhozvamiptbi37fs6exwf5uppbhktjvkclrpw4wmbfvvzyd.onion/

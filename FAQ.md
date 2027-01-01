@@ -215,15 +215,21 @@ height, whether mining is armed and public totals. It shows no IP addresses and 
 wallet addresses, and its onion service uses Tor proof-of-work defences. There is no
 clearnet mirror.
 
+An additional public full node, Qhost-01 (node only, no mining), publishes a
+read-only status page: `http://523opdazwxhozvamiptbi37fs6exwf5uppbhktjvkclrpw4wmbfvvzyd.onion/` (open it in Tor Browser).
+It shows online status, chain height and security guard; no IP addresses and no
+wallet addresses.
+
 **How do I join the network and mine?**
 
-Connect to one or more of the 4 public initial nodes' Tor v3 onion services on port 18444:
+Connect to one or more of the 4 public initial nodes' Tor v3 onion services on port 18444 (Qhost-01 is an additional public full node, node only):
 
 ```
 n2yxx6dftrtjkztff5zwgbzg3q6ej327qvfog55rofmmcibhrdrkziyd.onion:18444  # BQT-01
 4on5wktmr6s7cv25sg6qxe35qk5thverd6sm7hle5ryiggg4t3ixxjid.onion:18444  # BQT-02
 7hzbvja54ijgnwhk54fonfe2x3w65bpg23sz55pbd4xjwwxcilulq5id.onion:18444  # BQT-03
 muj4pntjjjk7sulwz4xqh47z3esu5g36xvvuhxxztsnnhwpmrob5kfad.onion:18444  # BQT-04
+6yqnmzi4cygorj65zf7pn4cohthr4y7maysort2r3tmnkl3j5ir2v7id.onion:18444  # Qhost-01 (node only)
 ```
 
 with a local Tor SOCKS5 proxy (127.0.0.1:9050) and a wallet address from `nq_wallet`:

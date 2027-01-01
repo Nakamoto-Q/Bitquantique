@@ -42,6 +42,7 @@ After the initial node set of 30 nodes (BQT-01 to BQT-30), additional nodes are 
 **Repository:** https://github.com/Nakamoto-Q/Bitquantique  
 **Community FAQ and open review questions:** [`FAQ.md`](FAQ.md) — https://nakamoto-q.github.io/Bitquantique/faq.html  
 **Live network monitor (read-only, Tor onion service; open in Tor Browser):** `http://xs6zhgm74voo2qc5tkwwhy3n2nz7uusggp47pqic7vbdb6np7lz5ilid.onion/` — shows which BQT-01..BQT-30 nodes are online, network height, mining armed/not armed and public totals; no IP addresses, no wallet addresses
+**Qhost-01 node status (read-only, Tor onion service; open in Tor Browser):** `http://523opdazwxhozvamiptbi37fs6exwf5uppbhktjvkclrpw4wmbfvvzyd.onion/` — live status of an additional public full node (node only, no mining): online, chain height and security guard; no IP addresses, no wallet addresses
 
 The complete technical specification is in [`chain/SPEC.md`](chain/SPEC.md); the v2 design draft is in [`chain/SPEC_V2.md`](chain/SPEC_V2.md). The public
 whitepaper is available as [`WHITEPAPER.md`](WHITEPAPER.md) and as a PDF
@@ -181,14 +182,15 @@ Optional SOCKS5 (Tor) and I2P SAM v3 connections:
 
 ## Join the network
 
-The 4 public initial nodes (BQT-01 to BQT-04) are reachable as Tor v3 onion
-services on port 18444:
+The 4 public initial nodes (BQT-01 to BQT-04) and one additional public full node
+(Qhost-01, node only, no mining) are reachable as Tor v3 onion services on port 18444:
 
 ```
 n2yxx6dftrtjkztff5zwgbzg3q6ej327qvfog55rofmmcibhrdrkziyd.onion:18444  # BQT-01
 4on5wktmr6s7cv25sg6qxe35qk5thverd6sm7hle5ryiggg4t3ixxjid.onion:18444  # BQT-02
 7hzbvja54ijgnwhk54fonfe2x3w65bpg23sz55pbd4xjwwxcilulq5id.onion:18444  # BQT-03
 muj4pntjjjk7sulwz4xqh47z3esu5g36xvvuhxxztsnnhwpmrob5kfad.onion:18444  # BQT-04
+6yqnmzi4cygorj65zf7pn4cohthr4y7maysort2r3tmnkl3j5ir2v7id.onion:18444  # Qhost-01 (node only)
 ```
 
 To sync and mine (a local Tor SOCKS5 proxy on 127.0.0.1:9050 and a wallet address
