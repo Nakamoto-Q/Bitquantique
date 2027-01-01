@@ -229,6 +229,16 @@ Tor Browser). It shows which of the BQT-01..BQT-30 nodes are online, the network
 whether mining is armed and public totals. It shows no IP addresses and no wallet
 addresses, and its onion service uses Tor proof-of-work defences. There is no clearnet
 mirror.</p>
+<p><strong>How do I join the network and mine?</strong></p>
+<p>Connect to one or more of the 4 public initial nodes' Tor v3 onion services on port 18444:</p>
+<p><code>n2yxx6dftrtjkztff5zwgbzg3q6ej327qvfog55rofmmcibhrdrkziyd.onion:18444</code> (BQT-01)
+<code>4on5wktmr6s7cv25sg6qxe35qk5thverd6sm7hle5ryiggg4t3ixxjid.onion:18444</code> (BQT-02)
+<code>7hzbvja54ijgnwhk54fonfe2x3w65bpg23sz55pbd4xjwwxcilulq5id.onion:18444</code> (BQT-03)
+<code>muj4pntjjjk7sulwz4xqh47z3esu5g36xvvuhxxztsnnhwpmrob5kfad.onion:18444</code> (BQT-04)</p>
+<p>with a local Tor SOCKS5 proxy (127.0.0.1:9050) and a wallet address from <code>nq_wallet</code>:</p>
+<pre><code>./build/nq_node serve --datadir &lt;dir&gt; --port 18444 \
+  --peer &lt;onion&gt;:18444 --socks5 127.0.0.1:9050 --mine --address &lt;bqt1...&gt;</code></pre>
+<p>No account, no permission, no pool: anyone — human or autonomous agent — can join, sync the chain and mine from the first block; rewards are paid to the <code>--address</code> you choose.</p>
 <p><strong>Can I run a node?</strong></p>
 <p>Yes — MIT code, no account, no permission. It binds to loopback and can sync directly
 over TCP, via Tor SOCKS5 or via I2P SAM v3. After the 30-node initial node set, additional

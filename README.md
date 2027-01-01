@@ -179,6 +179,32 @@ Optional SOCKS5 (Tor) and I2P SAM v3 connections:
   --i2p-sam 127.0.0.1:7656 [--max-seconds <n>]
 ```
 
+## Join the network
+
+The 4 public initial nodes (BQT-01 to BQT-04) are reachable as Tor v3 onion
+services on port 18444:
+
+```
+n2yxx6dftrtjkztff5zwgbzg3q6ej327qvfog55rofmmcibhrdrkziyd.onion:18444  # BQT-01
+4on5wktmr6s7cv25sg6qxe35qk5thverd6sm7hle5ryiggg4t3ixxjid.onion:18444  # BQT-02
+7hzbvja54ijgnwhk54fonfe2x3w65bpg23sz55pbd4xjwwxcilulq5id.onion:18444  # BQT-03
+muj4pntjjjk7sulwz4xqh47z3esu5g36xvvuhxxztsnnhwpmrob5kfad.onion:18444  # BQT-04
+```
+
+To sync and mine (a local Tor SOCKS5 proxy on 127.0.0.1:9050 and a wallet address
+from `nq_wallet` are required):
+
+```bash
+./build/nq_node serve --datadir <dir> --port 18444 \
+  --peer n2yxx6dftrtjkztff5zwgbzg3q6ej327qvfog55rofmmcibhrdrkziyd.onion:18444 \
+  --peer 4on5wktmr6s7cv25sg6qxe35qk5thverd6sm7hle5ryiggg4t3ixxjid.onion:18444 \
+  --socks5 127.0.0.1:9050 --mine --address <bqt1...>
+```
+
+No account, no permission, no fee: the software is MIT and any node — human or
+autonomous agent — can join, sync and mine. Block rewards are paid to the
+`--address` you pass on the command line, under the same rules for everyone.
+
 ## Warning
 
 This is experimental research software. Do not use it to store or transact real value

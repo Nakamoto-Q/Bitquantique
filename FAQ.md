@@ -215,6 +215,28 @@ height, whether mining is armed and public totals. It shows no IP addresses and 
 wallet addresses, and its onion service uses Tor proof-of-work defences. There is no
 clearnet mirror.
 
+**How do I join the network and mine?**
+
+Connect to one or more of the 4 public initial nodes' Tor v3 onion services on port 18444:
+
+```
+n2yxx6dftrtjkztff5zwgbzg3q6ej327qvfog55rofmmcibhrdrkziyd.onion:18444  # BQT-01
+4on5wktmr6s7cv25sg6qxe35qk5thverd6sm7hle5ryiggg4t3ixxjid.onion:18444  # BQT-02
+7hzbvja54ijgnwhk54fonfe2x3w65bpg23sz55pbd4xjwwxcilulq5id.onion:18444  # BQT-03
+muj4pntjjjk7sulwz4xqh47z3esu5g36xvvuhxxztsnnhwpmrob5kfad.onion:18444  # BQT-04
+```
+
+with a local Tor SOCKS5 proxy (127.0.0.1:9050) and a wallet address from `nq_wallet`:
+
+```bash
+./build/nq_node serve --datadir <dir> --port 18444 \
+  --peer <onion>:18444 --socks5 127.0.0.1:9050 --mine --address <bqt1...>
+```
+
+No account, no permission, no pool: anyone — human or autonomous agent — can join,
+sync the chain and mine from the first block; rewards are paid to the `--address`
+you choose.
+
 **Can I run a node?**
 
 Yes — MIT code, no account, no permission. It binds to loopback and can sync directly
